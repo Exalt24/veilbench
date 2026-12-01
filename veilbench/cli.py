@@ -69,6 +69,59 @@ def cmd_anonymize(args) -> int:
     return 0
 
 
+def cmd_boundary(args) -> int:
+    from veilbench.evaluation.boundary_bench import run
+
+    rules = build_component("rules")
+    detectors = {"rules": rules.detect, "rules + statistical model": _detector()}
+    sizes = {"rules": [1, 16, 128, 1024], "rules + statistical model": [16, 128, 1024]}
+    _write(args.out, "boundary.json", run(args.n, args.seed, detectors, sizes))
+    return 0
+
+
+def _vault_key() -> bytes:
+    import os
+    key = os.environ.get("VEILBENCH_KEY", "").encode("utf-8")
+    if len(key) < 16:
+        raise SystemExit("set VEILBENCH_KEY to a secret of at least 16 characters: it decides every alias")
+    return key
+
+
+def cmd_scrub(args) -> int:
+    from veilbench.boundary import Boundary, BoundaryViolation, StreamScrubber, Vault
+
+    text = Path(args.file).read_text(encoding="utf-8") if args.file != "-" else sys.stdin.read()
+    vault_path = Path(args.vault)
+    vault = Vault.load(_vault_key(), vault_path.read_text(encoding="utf-8")) if vault_path.exists() else Vault(_vault_key())
+    b = Boundary(_detector(args.models), vault)
+    if args.stream:
+        sc = StreamScrubber(b)
+        out = "".join(sc.feed(text[i:i + args.stream]) for i in range(0, len(text), args.stream)) + sc.flush()
+    else:
+        out = b.scrub(text).text
+    try:
+        b.egress(out)  # fail closed: a text that still shows something is never written
+    except BoundaryViolation as e:
+        print(f"refused, nothing written: {e}", file=sys.stderr)
+        return 3
+    vault_path.write_text(vault.dump(), encoding="utf-8")
+    sys.stdout.reconfigure(encoding="utf-8")
+    sys.stdout.write(out)
+    return 0
+
+
+def cmd_restore(args) -> int:
+    from veilbench.boundary import Boundary, Vault
+
+    text = Path(args.file).read_text(encoding="utf-8") if args.file != "-" else sys.stdin.read()
+    vault = Vault.load(_vault_key(), Path(args.vault).read_text(encoding="utf-8"))
+    res = Boundary(_detector(False), vault).restore(text)
+    sys.stdout.reconfigure(encoding="utf-8")
+    sys.stdout.write(res.text)
+    print(f"\n[{len(res.unknown)} aliases this vault never issued, {len(res.unrestorable)} secrets left as placeholders]", file=sys.stderr)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="veilbench")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -100,7 +153,26 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--technique", choices=TECHNIQUES, default="pseudonymize")
     p.add_argument("--models", action="store_true", help="add the GLiNER model to rules and the statistical detector")
 
+    p = sub.add_parser("boundary", help="round trip, the egress gate and streaming, measured on the corpus")
+    p.add_argument("--n", type=int, default=800)
+    p.add_argument("--seed", type=int, default=7)
+    p.add_argument("--out", type=Path, default=out_default)
+    p = sub.add_parser("scrub", help="replace identifiers with aliases (key in VEILBENCH_KEY), save the vault, refuse to write a text that still shows one")
+    p.add_argument("file")
+    p.add_argument("--vault", default="vault.json")
+    p.add_argument("--stream", type=int, default=0, help="feed the text in pieces of this many characters")
+    p.add_argument("--models", action="store_true")
+    p = sub.add_parser("restore", help="put the originals back from the vault")
+    p.add_argument("file")
+    p.add_argument("--vault", default="vault.json")
+
     a = ap.parse_args(argv)
+    if a.cmd == "boundary":
+        return cmd_boundary(a)
+    if a.cmd == "scrub":
+        return cmd_scrub(a)
+    if a.cmd == "restore":
+        return cmd_restore(a)
     if a.cmd == "corpus":
         recs = generate_corpus(a.n, a.seed)
         print(json.dumps({**corpus_stats(recs), "sha256": corpus_sha(recs)}, indent=1))

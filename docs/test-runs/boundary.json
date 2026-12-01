@@ -1,0 +1,100 @@
+{
+ "corpus": {
+  "records": 800,
+  "seed": 7,
+  "sha256": "cba2e93e7d815941e158fa5096af864f309b9e71d716961de770b8fe8363177a"
+ },
+ "detectors": {
+  "rules": {
+   "round_trip": {
+    "records": 800,
+    "exact": 800,
+    "records_with_a_secret": 407
+   },
+   "gate": {
+    "released": 720,
+    "refused": 80,
+    "released_with_an_identifier_still_readable": 392,
+    "refused_although_nothing_was_readable": 0,
+    "a_value_the_vault_holds_added_back": {
+     "tries": 794,
+     "refused": 794
+    }
+   },
+   "batch_records_with_an_identifier_readable": 472,
+   "stream": {
+    "1": {
+     "records_that_differ_from_one_pass": 23,
+     "records_with_an_identifier_readable": 483,
+     "ms_per_piece_p50": 0.11,
+     "ms_per_piece_p95": 0.26,
+     "ms_per_piece_max": 16.5
+    },
+    "16": {
+     "records_that_differ_from_one_pass": 21,
+     "records_with_an_identifier_readable": 481,
+     "ms_per_piece_p50": 0.14,
+     "ms_per_piece_p95": 0.34,
+     "ms_per_piece_max": 0.92
+    },
+    "128": {
+     "records_that_differ_from_one_pass": 11,
+     "records_with_an_identifier_readable": 478,
+     "ms_per_piece_p50": 0.24,
+     "ms_per_piece_p95": 0.58,
+     "ms_per_piece_max": 1.11
+    },
+    "1024": {
+     "records_that_differ_from_one_pass": 1,
+     "records_with_an_identifier_readable": 472,
+     "ms_per_piece_p50": 0.38,
+     "ms_per_piece_p95": 1.09,
+     "ms_per_piece_max": 2.21
+    }
+   },
+   "seconds": 43
+  },
+  "rules + statistical model": {
+   "round_trip": {
+    "records": 800,
+    "exact": 800,
+    "records_with_a_secret": 413
+   },
+   "gate": {
+    "released": 743,
+    "refused": 57,
+    "released_with_an_identifier_still_readable": 36,
+    "refused_although_nothing_was_readable": 54,
+    "a_value_the_vault_holds_added_back": {
+     "tries": 800,
+     "refused": 800
+    }
+   },
+   "batch_records_with_an_identifier_readable": 39,
+   "stream": {
+    "16": {
+     "records_that_differ_from_one_pass": 6,
+     "records_with_an_identifier_readable": 41,
+     "ms_per_piece_p50": 10.73,
+     "ms_per_piece_p95": 18.34,
+     "ms_per_piece_max": 77.6
+    },
+    "128": {
+     "records_that_differ_from_one_pass": 5,
+     "records_with_an_identifier_readable": 41,
+     "ms_per_piece_p50": 10.95,
+     "ms_per_piece_p95": 16.44,
+     "ms_per_piece_max": 25.79
+    },
+    "1024": {
+     "records_that_differ_from_one_pass": 2,
+     "records_with_an_identifier_readable": 40,
+     "ms_per_piece_p50": 11.22,
+     "ms_per_piece_p95": 20.26,
+     "ms_per_piece_max": 54.87
+    }
+   },
+   "seconds": 351
+  }
+ }
+}

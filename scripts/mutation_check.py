@@ -69,6 +69,18 @@ MUTATIONS = [
     ("structured", "a failing structured path is not caught", V + "structured.py", "            except Exception as e:  # noqa: BLE001 - fail closed: any failure falls through to the text pass", "            except KeyboardInterrupt as e:", ["tests/test_xdoc_and_structured.py"]),
     ("corpus", "the escaped JSON string shifts its spans by the wrong amount", V + "corpus/generate.py", "add_start = before.count('\"') + before.count(\"\\\\\")", "add_start = 0", ["tests/test_corpus.py"]),
     ("corpus", "the train split can use the held out cultures", V + "corpus/generate.py", "cultures = N.TRAIN_CULTURES if train else", "cultures = list(N.ALL_CULTURES) if train else", ["tests/test_corpus.py"]),
+    ("boundary", "the alias ignores the vault key", V + "boundary.py", "digest = hmac.new(self.key, ", "digest = hmac.new(b\"fixed-key-0123456789\", ", ["tests/test_boundary.py"]),
+    ("boundary", "another spelling of one value is not recorded as a variant", V + "boundary.py", "        n = forms.index(surface)", "        n = 0", ["tests/test_boundary.py"]),
+    ("boundary", "a secret is stored in the vault", V + "boundary.py", "        if label in SECRET_TYPES:\n            return f\"[{label}_{ident}]\"  # a secret is never kept", "        if False:\n            return f\"[{label}_{ident}]\"  # a secret is never kept", ["tests/test_boundary.py"]),
+    ("boundary", "an alias nobody issued is deleted instead of left alone", V + "boundary.py", "            if original is None:\n                unknown.append(m.group(0))\n                return m.group(0)", "            if original is None:\n                return \"\"", ["tests/test_boundary.py"]),
+    ("boundary", "text that looks like an alias is not aliased", V + "boundary.py", "            if not any(a < m.end() and m.start() < b for a, b in taken):", "            if False:", ["tests/test_boundary.py"]),
+    ("boundary", "the gate no longer knows the values the vault holds", V + "boundary.py", "        known = [(lab, f) for lab, f in self.vault.surfaces() if lab not in SECRET_TYPES]", "        known = []", ["tests/test_boundary.py"]),
+    ("boundary", "the gate reads an issued alias as an identifier", V + "boundary.py", "if self.vault.known(m.group(1).upper(), m.group(2).lower())]\n", "if False]\n", ["tests/test_boundary.py"]),
+    ("boundary", "the gate lets a text with findings leave", V + "boundary.py", "        found = self.findings(outbound)\n        if found:", "        found = self.findings(outbound)\n        if False:", ["tests/test_boundary.py"]),
+    ("boundary", "the stream holds nothing back", V + "boundary.py", "        cut = len(text) - self.holdback\n", "        cut = len(text)\n", ["tests/test_boundary.py"]),
+    ("boundary", "the stream may cut inside an identifier", V + "boundary.py", "            if hit is None:\n                return cut\n            cut = hit.start", "            return cut", ["tests/test_boundary.py"]),
+    ("boundary", "the stream may cut inside a word", V + "boundary.py", "            while cut > base and not text[cut - 1].isspace():\n                cut -= 1", "            pass", ["tests/test_boundary.py"]),
+    ("boundary", "the stream forgets the text it already sent", V + "boundary.py", "        self._ctx = text[max(0, cut - self.context):cut]", "        self._ctx = \"\"", ["tests/test_boundary.py"]),
 ]
 
 

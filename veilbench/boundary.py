@@ -1,0 +1,299 @@
+"""The boundary: reversible aliases going out, a gate that refuses a leak, and a scrubber that works chunk by chunk.
+
+A customer's text is scrubbed before it goes to an outside model and put back after. Three parts, one rule each.
+
+scrub     every identifier becomes an alias like `[PERSON_3fa9c1d2]`. The alias is a keyed hash of the value, so the same
+          value gets the same alias in every document and every run, and a different key gives different aliases. Another
+          spelling of the same value (`Maria@x.com`, `maria@x.com`) keeps the alias and adds a variant number
+          (`[EMAIL_9c01ab33.1]`) so the text comes back exactly as it was written.
+restore   an alias the vault issued goes back to the original. An alias nobody issued is reported and left alone. A
+          secret (key, token, password, card) is never stored, so its placeholder stays a placeholder on the way back.
+egress    a text may only leave if no value the vault holds and nothing the detectors can find is still readable in it.
+          A violation raises and names the labels and offsets, never the value.
+
+The stream scrubber does the same job on text that arrives in pieces: it holds back the tail until the next piece can no
+longer change what is found there, so a name split across two pieces is still one name.
+"""
+from __future__ import annotations
+
+import hashlib
+import hmac
+import json
+import re
+import time
+from dataclasses import dataclass, field
+from typing import Callable, Iterable
+
+from veilbench.detect.base import merge_spans
+from veilbench.schema import SECRET_TYPES, Span
+from veilbench.transform.ops import canon_email
+from veilbench.transform.xdoc import fold
+
+Detect = Callable[[str], list[Span]]
+
+ALIAS_RE = re.compile(r"\[([A-Za-z_]{3,16})_([0-9A-Fa-f]{8})(?:\.(\d{1,3}))?\]")
+DIGIT_LABELS = {"PHONE", "CREDIT_CARD", "NATIONAL_ID", "IBAN"}
+LITERAL = "ALIASLIKE"  # text that already looks like an alias: it is aliased too, so it can never be mistaken for one of ours
+
+
+class BoundaryViolation(Exception):
+    """Raised by the egress gate. `findings` holds (label, start, end, how) and never the value itself."""
+
+    def __init__(self, findings: list[tuple[str, int, int, str]]) -> None:
+        self.findings = findings
+        super().__init__("; ".join(f"{label}@{a}-{b} ({how})" for label, a, b, how in findings[:8]))
+
+
+def canonical(surface: str, label: str) -> str:
+    """The form two spellings of one value share."""
+    if label == "EMAIL":
+        return canon_email(surface)
+    if label in DIGIT_LABELS:
+        return re.sub(r"[^0-9A-Za-z]", "", surface).upper()
+    return fold(re.sub(r"\s+", " ", surface).strip())
+
+
+@dataclass
+class Entry:
+    label: str
+    canon: str
+    forms: list[str] = field(default_factory=list)
+
+
+class Vault:
+    """Which alias stands for which value. It holds the originals, so it lives inside the customer's boundary."""
+
+    def __init__(self, key: bytes) -> None:
+        if len(key) < 16:
+            raise ValueError("the vault key must be at least 16 bytes")
+        self.key = key
+        self.entries: dict[tuple[str, str], Entry] = {}      # (label, alias id) -> entry
+        self._by_canon: dict[tuple[str, str], str] = {}      # (label, canon) -> alias id
+
+    def _alias_id(self, label: str, canon: str) -> str:
+        salt = 0
+        while True:
+            digest = hmac.new(self.key, f"{label}\x1f{canon}\x1f{salt}".encode("utf-8"), hashlib.sha256).hexdigest()[:8]
+            held = self.entries.get((label, digest))
+            if held is None or held.canon == canon:
+                return digest
+            salt += 1  # two values met on one id: the later one takes the next id, deterministically
+
+    def alias_for(self, surface: str, label: str) -> str:
+        canon = canonical(surface, label)
+        ident = self._by_canon.get((label, canon))
+        if ident is None:
+            ident = self._alias_id(label, canon)
+            self._by_canon[(label, canon)] = ident
+            self.entries[(label, ident)] = Entry(label, canon)
+        if label in SECRET_TYPES:
+            return f"[{label}_{ident}]"  # a secret is never kept: no form is stored, so there is nothing to restore
+        forms = self.entries[(label, ident)].forms
+        if surface not in forms:
+            forms.append(surface)
+        n = forms.index(surface)
+        return f"[{label}_{ident}]" if n == 0 else f"[{label}_{ident}.{n}]"
+
+    def original(self, label: str, ident: str, variant: int) -> str | None:
+        e = self.entries.get((label, ident))
+        if e is None or variant >= len(e.forms):
+            return None
+        return e.forms[variant]
+
+    def known(self, label: str, ident: str) -> bool:
+        return (label, ident) in self.entries
+
+    def surfaces(self) -> list[tuple[str, str]]:
+        """(label, original) for everything the vault can restore, longest first."""
+        out = [(e.label, f) for e in self.entries.values() for f in e.forms]
+        return sorted(out, key=lambda lf: -len(lf[1]))
+
+    def dump(self) -> str:
+        return json.dumps([{"label": e.label, "id": ident, "canon": e.canon, "forms": e.forms} for (_, ident), e in self.entries.items()])
+
+    @classmethod
+    def load(cls, key: bytes, data: str) -> "Vault":
+        v = cls(key)
+        for row in json.loads(data):
+            v.entries[(row["label"], row["id"])] = Entry(row["label"], row["canon"], list(row["forms"]))
+            v._by_canon[(row["label"], row["canon"])] = row["id"]
+        return v
+
+
+class LookupDetector:
+    """Exact matches against a list of values the customer already knows (a client list, a project code name list)."""
+    name = "lookup"
+
+    def __init__(self, values: dict[str, Iterable[str]] | Iterable[tuple[str, str]]) -> None:
+        pairs = [(lab, v) for lab, vs in values.items() for v in vs] if isinstance(values, dict) else list(values)
+        pairs = sorted({(lab, v) for lab, v in pairs if v.strip()}, key=lambda lv: -len(lv[1]))
+        self._label = {v.lower(): lab for lab, v in reversed(pairs)}
+        self._rx = re.compile("(?<![\\w])(?:" + "|".join(re.escape(v) for _, v in pairs) + ")(?![\\w])", re.I) if pairs else None
+
+    def detect(self, text: str) -> list[Span]:
+        if self._rx is None:
+            return []
+        return [Span(m.start(), m.end(), self._label[m.group(0).lower()], "lookup") for m in self._rx.finditer(text)]
+
+
+@dataclass
+class Scrubbed:
+    text: str
+    issued: list[str]
+
+
+@dataclass
+class Restored:
+    text: str
+    unknown: list[str]        # alias-shaped, but this vault never issued it (a model made it up or changed it)
+    dropped: list[str]        # issued for this text, absent from what came back
+    unrestorable: list[str]   # a secret placeholder: it stays a placeholder
+
+
+@dataclass
+class Release:
+    sha256: str
+    chars: int
+    aliases: int
+
+
+class Boundary:
+    def __init__(self, detect: Detect, vault: Vault, dictionary: dict[str, Iterable[str]] | None = None) -> None:
+        self.detect_base = detect
+        self.vault = vault
+        self.dictionary = {lab: list(vs) for lab, vs in (dictionary or {}).items()}
+
+    # ------------------------------------------------------------------ detection
+    def spans(self, text: str) -> list[Span]:
+        """Detectors, the customer's own list and every value the vault already holds, merged by priority."""
+        found = list(self.detect_base(text))
+        known = [(lab, f) for lab, f in self.vault.surfaces() if lab not in SECRET_TYPES]
+        pairs = [(lab, v) for lab, vs in self.dictionary.items() for v in vs] + known
+        found += LookupDetector(pairs).detect(text)
+        merged = merge_spans(found)
+        taken = [(s.start, s.end) for s in merged]
+        for m in ALIAS_RE.finditer(text):
+            if not any(a < m.end() and m.start() < b for a, b in taken):
+                merged.append(Span(m.start(), m.end(), LITERAL, "literal"))
+        return sorted(merged)
+
+    # ------------------------------------------------------------------ out and back
+    def _replace(self, text: str, spans: list[Span], issued: list[str]) -> str:
+        out, pos = [], 0
+        for s in sorted(spans):
+            if s.start < pos:
+                continue
+            out.append(text[pos:s.start])
+            alias = self.vault.alias_for(text[s.start:s.end], s.label)
+            issued.append(alias)
+            out.append(alias)
+            pos = s.end
+        out.append(text[pos:])
+        return "".join(out)
+
+    def scrub(self, text: str) -> Scrubbed:
+        issued: list[str] = []
+        return Scrubbed(self._replace(text, self.spans(text), issued), issued)
+
+    def restore(self, text: str, expect: Iterable[str] = ()) -> Restored:
+        unknown, unrestorable = [], []
+
+        def put_back(m: re.Match) -> str:
+            label, ident, variant = m.group(1).upper(), m.group(2).lower(), int(m.group(3) or 0)
+            if label in SECRET_TYPES and self.vault.known(label, ident):
+                unrestorable.append(m.group(0))
+                return m.group(0)
+            original = self.vault.original(label, ident, variant)
+            if original is None:
+                unknown.append(m.group(0))
+                return m.group(0)
+            return original
+
+        # one pass over the text: what was put back is never read again, so an original that looks like an alias stays text
+        restored = ALIAS_RE.sub(put_back, text)
+        have = {m.group(0).upper() for m in ALIAS_RE.finditer(text)}
+        dropped = [a for a in dict.fromkeys(expect) if a.upper() not in have]
+        return Restored(restored, unknown, dropped, unrestorable)
+
+    # ------------------------------------------------------------------ the gate
+    def findings(self, outbound: str) -> list[tuple[str, int, int, str]]:
+        """What is still readable in `outbound`. A finding that is only an alias this vault issued (a detector that reads one as a phone number, or as the value after "password is") is not a leak."""
+        issued = [(m.start(), m.end()) for m in ALIAS_RE.finditer(outbound) if self.vault.known(m.group(1).upper(), m.group(2).lower())]
+
+        def only_alias(s: Span) -> bool:
+            rest = "".join(outbound[i] for i in range(s.start, s.end) if not any(a <= i < b for a, b in issued))
+            return any(a <= s.start and s.end <= b for a, b in issued) or (len(rest) < s.end - s.start and not re.search(r"\w", rest))
+
+        return [(s.label, s.start, s.end, "detected") for s in self.spans(outbound) if s.label != LITERAL and not only_alias(s)]
+
+    def egress(self, outbound: str) -> Release:
+        """Return an audit record when `outbound` is clean, raise BoundaryViolation when it is not. The record holds a hash and counts, never content."""
+        found = self.findings(outbound)
+        if found:
+            raise BoundaryViolation(found)
+        return Release(hashlib.sha256(outbound.encode("utf-8")).hexdigest(), len(outbound), len(ALIAS_RE.findall(outbound)))
+
+
+class StreamScrubber:
+    """Scrub text that arrives in pieces. `feed` returns what is safe to send now, `flush` the rest at the end.
+
+    The last `holdback` characters stay in the buffer: any identifier that starts earlier and ends there is already
+    whole, and anything nearer the end can still grow with the next piece. The cut is moved back to a whitespace
+    boundary and in front of any identifier it would split. `context` characters of already sent text stay in view so a
+    cue just before the cut ("my name is") still counts.
+    """
+
+    def __init__(self, boundary: Boundary, holdback: int = 96, context: int = 64) -> None:
+        self.b = boundary
+        self.holdback = holdback
+        self.context = context
+        self._ctx = ""
+        self._buf = ""
+        self.issued: list[str] = []
+        self.latencies_ms: list[float] = []
+
+    def feed(self, chunk: str) -> str:
+        t0 = time.perf_counter()
+        self._buf += chunk
+        out = self._emit(final=False)
+        self.latencies_ms.append((time.perf_counter() - t0) * 1000)
+        return out
+
+    def flush(self) -> str:
+        t0 = time.perf_counter()
+        out = self._emit(final=True)
+        self.latencies_ms.append((time.perf_counter() - t0) * 1000)
+        return out
+
+    def _emit(self, final: bool) -> str:
+        base = len(self._ctx)
+        text = self._ctx + self._buf
+        if not text[base:]:
+            return ""
+        spans = self.b.spans(text)
+        if final:
+            cut = len(text)
+        else:
+            cut = self._safe_cut(text, spans, base)
+            if cut <= base:
+                return ""
+        inside = [s for s in spans if s.start >= base and s.end <= cut]
+        shifted = [Span(s.start - base, s.end - base, s.label, s.source) for s in inside]
+        piece = self._replace(text[base:cut], shifted)
+        self._ctx = text[max(0, cut - self.context):cut]
+        self._buf = text[cut:]
+        return piece
+
+    def _replace(self, raw: str, spans: list[Span]) -> str:
+        return self.b._replace(raw, spans, self.issued)
+
+    def _safe_cut(self, text: str, spans: list[Span], base: int) -> int:
+        cut = len(text) - self.holdback
+        while cut > base:
+            while cut > base and not text[cut - 1].isspace():
+                cut -= 1
+            hit = next((s for s in spans if s.start < cut < s.end), None)
+            if hit is None:
+                return cut
+            cut = hit.start
+        return base
