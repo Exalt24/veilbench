@@ -79,7 +79,9 @@ def test_a_secret_is_never_stored_and_stays_a_placeholder():
     b = boundary()
     s = b.scrub(text)
     assert jwt not in s.text and key not in s.text
-    assert jwt not in b.vault.dump() and key not in b.vault.dump()
+    dump = b.vault.dump()
+    assert jwt not in dump and key not in dump
+    assert jwt.lower() not in dump.lower() and key.lower() not in dump.lower()   # not even a case folded spelling
     back = b.restore(s.text, s.issued)
     assert back.text == s.text and len(back.unrestorable) == 2
 
@@ -268,3 +270,21 @@ def test_generated_tickets_round_trip_through_the_stream_when_they_hold_no_secre
         assert b.restore(out, sc.issued).text == rec.text
         checked += 1
     assert checked >= 10
+
+
+def test_a_card_number_is_not_in_the_vault_dump_in_any_spelling():
+    b = boundary()
+    first = b.scrub("the card is 4111 1111 1111 1111 please")
+    dump = b.vault.dump()
+    assert "4111" not in dump and "1111111111111111" not in dump
+    again = b.scrub("the card is 4111-1111-1111-1111 please")
+    assert again.text == first.text   # the same card still gets the same alias
+
+
+def test_a_secret_keeps_its_alias_after_the_vault_is_saved_and_loaded():
+    b = boundary()
+    secret = "sk_" + "live_51Hq8vK2eZvKYlo2C0a9XbQ7d"   # built in two pieces so a secret scanner does not read a test value as a key
+    b.scrub(f"token {secret} here")
+    reloaded = type(b.vault).load(b.vault.key, b.vault.dump())
+    assert reloaded.alias_for(secret, "API_KEY") == b.vault.alias_for(secret, "API_KEY")
+    assert len(reloaded.entries) == len(b.vault.entries)

@@ -12,7 +12,7 @@ A customer's text is scrubbed before an outside model reads it and put back afte
 
 **One value, several spellings, exact restore.** `Maria.Santos@Example.com` and `maria.santos@example.com` share an alias, and the second spelling gets a variant number (`[EMAIL_9c01ab33.1]`). The vault keeps each spelling it saw, so the restored text is the text that went in, byte for byte. Collapsing both to one stored form would be tidier and would silently rewrite the customer's text.
 
-**A secret is never stored.** An API key, token, password or card number gets an alias, but the vault records no spelling for it, so there is nothing to restore and the placeholder stays a placeholder after the round trip. A reversible secret would make the vault the most valuable file in the building; the test dumps the vault and looks for the secret in it.
+**A secret is never stored.** An API key, token, password or card number gets an alias, but the vault records no spelling for it, so there is nothing to restore and the placeholder stays a placeholder after the round trip. A reversible secret would make the vault the most valuable file in the building; the vault keeps only a keyed hash of a secret (so the same key still gets the same alias), and the test dumps the vault and looks for the secret in it, in its own spelling and in a lower case one.
 
 **Text that already looks like an alias is aliased too.** If the input contains `[PERSON_deadbeef]`, a restore would turn it into whatever the vault holds under that id, or flag it as forged. It gets its own alias instead, and comes back as the text it was. The restore is a single pass, so an original that looks like an alias is never read again.
 

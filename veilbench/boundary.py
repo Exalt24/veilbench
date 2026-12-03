@@ -70,22 +70,29 @@ class Vault:
         self.entries: dict[tuple[str, str], Entry] = {}      # (label, alias id) -> entry
         self._by_canon: dict[tuple[str, str], str] = {}      # (label, canon) -> alias id
 
+    def _kept(self, label: str, canon: str) -> str:
+        """What the vault writes down for a value. A secret is written down only as a keyed hash, so the dump holds no spelling of it, not even a case folded or digits only one."""
+        if label in SECRET_TYPES:
+            return "h:" + hmac.new(self.key, f"kept\x1f{label}\x1f{canon}".encode("utf-8"), hashlib.sha256).hexdigest()
+        return canon
+
     def _alias_id(self, label: str, canon: str) -> str:
         salt = 0
         while True:
             digest = hmac.new(self.key, f"{label}\x1f{canon}\x1f{salt}".encode("utf-8"), hashlib.sha256).hexdigest()[:8]
             held = self.entries.get((label, digest))
-            if held is None or held.canon == canon:
+            if held is None or held.canon == self._kept(label, canon):
                 return digest
             salt += 1  # two values met on one id: the later one takes the next id, deterministically
 
     def alias_for(self, surface: str, label: str) -> str:
         canon = canonical(surface, label)
-        ident = self._by_canon.get((label, canon))
+        kept = self._kept(label, canon)
+        ident = self._by_canon.get((label, kept))
         if ident is None:
             ident = self._alias_id(label, canon)
-            self._by_canon[(label, canon)] = ident
-            self.entries[(label, ident)] = Entry(label, canon)
+            self._by_canon[(label, kept)] = ident
+            self.entries[(label, ident)] = Entry(label, kept)
         if label in SECRET_TYPES:
             return f"[{label}_{ident}]"  # a secret is never kept: no form is stored, so there is nothing to restore
         forms = self.entries[(label, ident)].forms
