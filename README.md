@@ -107,12 +107,12 @@ A benchmark that is stopped (`--max-seconds`) resumes from the `.work/` folder.
 
 ```
 python -m pytest                           # 133 tests, about 20 seconds
-python scripts/mutation_check.py           # breaks 56 guards one at a time, in a temporary copy
+python scripts/mutation_check.py           # breaks 59 guards one at a time, in a temporary copy
 ```
 
 The suite mixes unit tests with Hypothesis property tests. With perfect detection no technique leaves an identifier of its own record readable, over random corpora. A pseudonym is the same every time under one key and almost never under another. Every k-anonymous group has at least k rows, for any k. Laplace noise has no measurable bias. FF1 matches the NIST vectors and decrypts back. The text comes back exactly through the boundary, and any chunking of a stream gives what a single pass gives.
 
-[`scripts/mutation_check.py`](scripts/mutation_check.py) removes one guard at a time (the Luhn check, a check letter, the key in the pseudonym hash, the split that keeps k rows, the noise scale, and 39 more) and requires a failing test for each. Its first full run left six mutants alive and one pointing at code that had changed. Two were guards made dead by another one and were deleted. Four had no test that reached them and got one. Output: [`docs/test-runs/mutation_check.txt`](docs/test-runs/mutation_check.txt).
+[`scripts/mutation_check.py`](scripts/mutation_check.py) removes one guard at a time (the Luhn check, a check letter, the key in the pseudonym hash, the split that keeps k rows, the noise scale, and 42 more) and requires a failing test for each. Its first full run left six mutants alive and one pointing at code that had changed. Two were guards made dead by another one and were deleted. Four had no test that reached them and got one. Output: [`docs/test-runs/mutation_check.txt`](docs/test-runs/mutation_check.txt).
 
 ## Limits
 

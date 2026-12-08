@@ -6,7 +6,7 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from veilbench.boundary import ALIAS_RE, Boundary, BoundaryViolation, StreamScrubber, Vault
+from veilbench.boundary import ALIAS_RE, Boundary, BoundaryViolation, StreamRestorer, StreamScrubber, Vault
 from veilbench.corpus import people as P
 from veilbench.corpus.generate import generate_corpus
 from veilbench.detect.rules import RuleDetector
@@ -288,3 +288,70 @@ def test_a_secret_keeps_its_alias_after_the_vault_is_saved_and_loaded():
     reloaded = type(b.vault).load(b.vault.key, b.vault.dump())
     assert reloaded.alias_for(secret, "API_KEY") == b.vault.alias_for(secret, "API_KEY")
     assert len(reloaded.entries) == len(b.vault.entries)
+
+
+# ---------------------------------------------------------------- streaming the way back
+def restored_in_pieces(b: Boundary, text: str, sizes: list[int], expect=()) -> tuple[str, StreamRestorer]:
+    rs = StreamRestorer(b, expect)
+    out, i, k = [], 0, 0
+    while i < len(text):
+        n = sizes[k % len(sizes)]
+        out.append(rs.feed(text[i:i + n]))
+        i, k = i + n, k + 1
+    out.append(rs.flush())
+    return "".join(out), rs
+
+
+@settings(max_examples=40, deadline=None)
+@given(st.integers(0, 100_000), st.lists(st.integers(1, 40), min_size=1, max_size=6))
+def test_any_chunking_restores_what_one_pass_restores(seed, sizes):
+    b = boundary()
+    s = b.scrub(world_text(seed))
+    one = b.restore(s.text, s.issued)
+    out, rs = restored_in_pieces(b, s.text, sizes, s.issued)
+    assert out == one.text
+    assert rs.unknown == one.unknown and rs.unrestorable == one.unrestorable and rs.dropped == one.dropped
+
+
+@settings(max_examples=60, deadline=None)
+@given(st.integers(0, 100_000), st.lists(st.sampled_from(["[", "]", "[PERSON_3fa9", "[EMAIL_", "_", ".1]", "[x]", "word ", " ", "[PERSON_3fa9c1d2]", "[SECRET_00000000]"]), min_size=1, max_size=25), st.lists(st.integers(1, 12), min_size=1, max_size=5))
+def test_bracket_noise_and_half_aliases_never_change_what_comes_back(seed, noise, sizes):
+    b = boundary()
+    issued = b.scrub(world_text(seed, secrets=False)).issued or ["[PERSON_3fa9c1d2]"]
+    rng = random.Random(seed)
+    pieces = [rng.choice(issued) if n == "word " and rng.random() < 0.5 else n for n in noise]
+    text = "".join(pieces)
+    out, rs = restored_in_pieces(b, text, sizes)
+    one = b.restore(text)
+    assert out == one.text and rs.unknown == one.unknown
+
+
+def test_an_alias_cut_at_every_position_still_comes_back():
+    b = boundary()
+    s = b.scrub("write to maria.santos@example.com about the order please")
+    text = "Sure. I will write to " + s.issued[0] + " today."
+    for cut in range(1, len(text)):
+        rs = StreamRestorer(b, s.issued)
+        out = rs.feed(text[:cut]) + rs.feed(text[cut:]) + rs.flush()
+        assert out == "Sure. I will write to maria.santos@example.com today.", cut
+        assert not rs.dropped and not rs.unknown
+
+
+def test_the_restorer_holds_back_at_most_one_alias_length():
+    b = boundary()
+    rs = StreamRestorer(b)
+    sent = rs.feed("hello [" + "a" * 200)          # an open bracket that never becomes an alias
+    assert sent.startswith("hello ") and len(rs._buf) <= 31
+    assert rs.feed("]") + rs.flush() != "" and rs._buf == ""
+    held = StreamRestorer(b)
+    assert held.feed("see [PERSON_3fa") == "see " and held._buf == "[PERSON_3fa"
+    assert held.flush() == "[PERSON_3fa"            # what never closed is sent as the text it was
+
+
+def test_a_made_up_alias_and_a_dropped_one_are_reported_through_the_stream():
+    b = boundary()
+    s = b.scrub("the person is Maria Santos and the mail is maria.santos@example.com")
+    reply = "Done for [PERSON_deadbeef] only"
+    out, rs = restored_in_pieces(b, reply, [3], s.issued)
+    assert out == reply and rs.unknown == ["[PERSON_deadbeef]"]
+    assert rs.dropped == list(dict.fromkeys(s.issued))

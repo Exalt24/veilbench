@@ -22,6 +22,8 @@ A customer's text is scrubbed before an outside model reads it and put back afte
 
 **The stream holds back its tail.** Text arriving in pieces cannot be cut anywhere: a name split across two pieces is two harmless halves to a detector, and the first half would already have gone out. The scrubber keeps the last 96 characters, moves the cut back to a whitespace boundary and in front of any identifier it would split, and keeps 64 characters of already sent text in view so a cue just before the cut ("my name is") still counts. The costs are latency (nothing in the last 96 characters is sent until more text or the end arrives), a re-run of the detectors over the buffer on every piece, and one hole that no tail length closes: a name that only an e-mail address later in the document gives away, because the name had already gone out.
 
+**The way back streams too.** The reply from the outside model also arrives in pieces, and an alias can be cut in two (`[PERSON_3f` then `a9c1d2]`). `StreamRestorer` holds back only a trailing `[` that could still become an alias, which is at most 31 characters, restores everything before it, and at the end sends whatever it still holds as plain text. Restoring a half alias would leave it in the output, so the hold is the whole point. It also reports the aliases it saw that nobody issued, and the ones it was told to expect that never came back. The cost is a short delay on text that happens to end in a bracket; nothing else waits.
+
 ## What was measured
 
 `veilbench boundary` on the 800 generated records (seed 7, 4,512 labelled spans), two detector configurations, from [`test-runs/boundary.json`](test-runs/boundary.json):
@@ -58,6 +60,7 @@ Rules, written as properties and run over seeded random documents with every ide
 - Any chunking gives the text a single pass gives, on documents where no later text decides what an earlier one means.
 - A token longer than the tail, whose middle part matches no pattern until its last part arrives, is never cut open.
 - A cue just before the cut still finds the name after it.
+- Any chunking of the reply restores what one pass restores, an alias cut at every position still comes back, and the restorer never holds more than one alias length.
 - The gate refuses a value the vault holds even where no detector would find it, and passes a text whose aliases a greedy detector reads as names.
 
-[`scripts/mutation_check.py boundary`](../scripts/mutation_check.py) removes one guard at a time (the key in the alias, the variant number, the rule that a secret is not stored, the gate's vault lookup, the tail, the cut in front of an identifier, the word boundary, the sent context, and four more) and requires a failing test for each. Its first run left one alive, the word boundary, because the long secret in the test was detected before it reached the cut; the test now uses one whose middle part matches nothing until its last part starts.
+[`scripts/mutation_check.py boundary`](../scripts/mutation_check.py) removes one guard at a time (the key in the alias, the variant number, the rule that a secret is not stored, the gate's vault lookup, the tail, the cut in front of an identifier, the word boundary, the sent context, and seven more, three of them on the way back) and requires a failing test for each. Its first run left one alive, the word boundary, because the long secret in the test was detected before it reached the cut; the test now uses one whose middle part matches nothing until its last part starts.

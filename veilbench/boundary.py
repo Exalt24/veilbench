@@ -304,3 +304,47 @@ class StreamScrubber:
                 return cut
             cut = hit.start
         return base
+
+
+# an alias is at most `[` + 16 label characters + `_` + 8 hex digits + `.` + 3 digits + `]`: a tail that starts with `[` and is still shorter than that may be half of one
+_PENDING_ALIAS = re.compile(r"\[[A-Za-z0-9_.]{0,30}\Z")
+
+
+class StreamRestorer:
+    """Put the originals back into text that arrives in pieces, such as a model's reply streamed to the customer.
+
+    An alias can be cut in two by a piece boundary (`[PERSON_3fa` then `9c1d2]`). `feed` sends on everything before a
+    trailing `[` that could still become an alias and keeps that tail until the next piece shows whether it closes, so
+    the longest it ever holds back is one alias length. Whatever is held at the end is sent by `flush` as plain text.
+    """
+
+    def __init__(self, boundary: Boundary, expect: Iterable[str] = ()) -> None:
+        self.b = boundary
+        self.expect = list(dict.fromkeys(expect))
+        self._buf = ""
+        self._seen: set[str] = set()
+        self.unknown: list[str] = []
+        self.unrestorable: list[str] = []
+
+    def _put_back(self, text: str) -> str:
+        self._seen.update(m.group(0).upper() for m in ALIAS_RE.finditer(text))
+        r = self.b.restore(text)
+        self.unknown += r.unknown
+        self.unrestorable += r.unrestorable
+        return r.text
+
+    def feed(self, chunk: str) -> str:
+        self._buf += chunk
+        m = _PENDING_ALIAS.search(self._buf)
+        cut = m.start() if m else len(self._buf)
+        ready, self._buf = self._buf[:cut], self._buf[cut:]
+        return self._put_back(ready) if ready else ""
+
+    def flush(self) -> str:
+        ready, self._buf = self._buf, ""
+        return self._put_back(ready) if ready else ""
+
+    @property
+    def dropped(self) -> list[str]:
+        """Aliases issued for the text that never came back in the stream."""
+        return [a for a in self.expect if a.upper() not in self._seen]
