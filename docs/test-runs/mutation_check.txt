@@ -74,4 +74,3 @@ mutations:
   caught    [boundary] the stream forgets the text it already sent  (3s)  <- test_any_chunking_gives_the_text_a_single_pass_gives
 
 59 of 59 caught, 0 survived or invalid; the copy is back to green: True
-done
