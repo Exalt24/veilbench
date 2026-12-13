@@ -6,19 +6,19 @@ Finds personal data and secrets in raw data, removes them five ways, and measure
 
 ![A generated support ticket through redact, mask, pseudonymize, anonymize and synthesize, with the identifiers still readable counted after each](docs/demo.gif)
 
-*A real run of `veilbench demo`: one generated ticket, what the detector found, and the text after each technique. The version string and the commit hash are left alone. The frames are the command's own output at its real pace ([`scripts/make_demo_gif.py`](scripts/make_demo_gif.py)).*
+*A real run of `veilbench demo`: one generated ticket, what the detector found, and the text after each technique. The frames are the command's own output ([`scripts/make_demo_gif.py`](scripts/make_demo_gif.py)).*
 
-**Proof:** on 800 generated records with 4,512 labelled identifiers, rules plus a statistical model leave an identifier readable in 5% of redacted records (39 of 800), against 59% for rules alone. On three layouts that model never trained on the same configuration leaves one in 37% of 300 records, and spaCy added to it brings that to 18%. 133 tests pass, and a mutation check that breaks the code one guard at a time is caught by a real test failure 56 times out of 56 ([`test-runs/mutation_check.txt`](docs/test-runs/mutation_check.txt)). CI: [green on `main`](https://github.com/Exalt24/veilbench/actions/workflows/ci.yml).
+**Proof:** on 800 generated records with 4,512 labelled identifiers, rules plus a statistical model leave an identifier readable in 5% of redacted records (39 of 800), against 59% for rules alone. On three layouts that model never trained on the same configuration leaves one in 37% of 300 records, and spaCy added to it brings that to 18%. 259 tests pass, and a mutation check that breaks the code one guard at a time is caught by a real test failure 83 times out of 83 ([`test-runs/mutation_check.txt`](docs/test-runs/mutation_check.txt)). CI: [green on `main`](https://github.com/Exalt24/veilbench/actions/workflows/ci.yml).
 
 ## What it is
 
-Data that goes into training, evaluation or a data generator has to be cleaned first, and a cleaner is only as good as its worst miss. This repo builds the cleaner and then tries to break it: detectors compared against each other on recall, precision, latency and cost, a leak counted on the output and not on the labels, a pipeline pushed through odd formats and hidden fields, and a linkage attack run against the anonymized data.
+Data that goes into training, evaluation or a data generator has to be cleaned first, and a cleaner is only as good as its worst miss. This repo builds the cleaner and then tries to break it: detectors compared on recall, precision, latency and cost, a leak counted on the output and not on the labels, odd formats and hidden fields, and a linkage attack on the anonymized data. A minors and payment data profile adds card numbers, security codes and children's records, each with its own handling policy and a gate that refuses a leak.
 
-**What the corpus is.** Every record is written by seeded code in [`veilbench/corpus/`](veilbench/corpus/): people from nine name cultures (Philippine and Spanish among them), with e-mails, phone numbers in four countries, addresses, national ID shapes with real check digits, Luhn valid cards, IBANs that pass mod 97, API keys in nine vendor shapes, and JWTs. They appear in support tickets, call transcripts, JSON with six schema layouts, CSV with five, logs and file listings, beside look-alikes that are not identifiers (order numbers, version strings, commit hashes, UUIDs). The ground truth is recorded while the text is built, so every span offset is exact. Every identifier comes from those generators.
+**What the corpus is.** Every record is written by seeded code in [`veilbench/corpus/`](veilbench/corpus/): people from nine name cultures, with e-mails, phones, addresses, national IDs, Luhn valid cards, IBANs, API keys and JWTs, in tickets, transcripts, JSON, CSV, logs and file listings, beside look-alikes (order numbers, version strings, commit hashes). The ground truth is recorded while the text is built, so every span offset is exact. The full list is in [`docs/more-results.md`](docs/more-results.md).
 
 ## Measured results
 
-Command: `veilbench benchmark` (raw output, per type, per slice and the predictions: [`docs/test-runs/benchmark.md`](docs/test-runs/benchmark.md), [`benchmark.json`](docs/test-runs/benchmark.json)). Corpus: 800 records, 4,512 labelled spans, 1,849 hard negatives, seed 7, sha256 `cba2e93e7d815941`. A span counts as found when it has the right type and at least half overlap. F2 weights recall four times as much as precision. "Readable after redaction" means an identifier of the record can still be read in the output; it is the number that matters, and it is counted on the text, not on the labels.
+Command: `veilbench benchmark` (raw output: [`docs/test-runs/benchmark.md`](docs/test-runs/benchmark.md), [`benchmark.json`](docs/test-runs/benchmark.json)). Corpus: 800 records, 4,512 labelled spans, 1,849 hard negatives, seed 7, sha256 `cba2e93e7d815941`. A span counts as found when it has the right type and at least half overlap. F2 weights recall four times as much as precision. "Readable after redaction" means an identifier can still be read in the output; it is counted on the text, not on the labels.
 
 | configuration | precision | recall | F2 | readable after redaction | hard negatives flagged | p50 ms | p95 ms | compute s per 1,000 records |
 |---|---|---|---|---|---|---|---|---|
@@ -31,9 +31,9 @@ Command: `veilbench benchmark` (raw output, per type, per slice and the predicti
 
 Latency is wall time per record on one 16 core CPU, no GPU. The models are `en_core_web_sm` and `xx_ent_wiki_sm` (spaCy 3.8) and `knowledgator/gliner-pii-small-v1.0` (Apache 2.0).
 
-**The LLM second pass, on 27 records.** `openai/gpt-oss-120b` (Groq) is shown the text with everything the other detectors found replaced by `[X]`, and lists what is still there. The free key's token limits only allowed the first 27 of the 800 records (scored again on those 27 in the last table of [`benchmark.md`](docs/test-runs/benchmark.md)). On them rules + statistical model + GLiNER leave an identifier readable in 3 of 27 records and adding the LLM pass leaves 0. It costs p50 681 ms against 70 ms and about $0.08 per 1,000 records at list price. Twenty seven records show what the pass does, not how often. Its answers are kept in [`llm_cache.jsonl`](docs/test-runs/llm_cache.jsonl), so the table rebuilds without a key.
+**The LLM second pass, on 27 records.** `openai/gpt-oss-120b` (Groq) sees the text with everything found so far replaced by `[X]` and lists what is left. On the first 27 records rules + statistical model + GLiNER leave an identifier readable in 3 and adding the LLM pass leaves 0, at p50 681 ms against 70 ms ([`benchmark.md`](docs/test-runs/benchmark.md), [`llm_cache.jsonl`](docs/test-runs/llm_cache.jsonl)). Twenty seven records show what the pass does, not how often.
 
-**The statistical model was trained on this generator, so read the next table too.** It learned from 1,500 other generated records (four of the nine name cultures, some templates) but shares the generator's way of writing, so its scores above are friendly. [`benchmark_ood.md`](docs/test-runs/benchmark_ood.md) scores the same configurations on 300 records in three layouts it never trained on (a quoted e-mail thread, meeting notes, a chat export; 2,350 spans, seed 17):
+**The statistical model was trained on this generator, so read the next table too.** It learned from 1,500 other generated records but shares the generator's way of writing, so its scores above are friendly. [`benchmark_ood.md`](docs/test-runs/benchmark_ood.md) scores the same configurations on 300 records in three layouts it never trained on (an e-mail thread, meeting notes, a chat export; 2,350 spans, seed 17):
 
 | configuration | precision | recall | F2 | readable after redaction |
 |---|---|---|---|---|
@@ -42,32 +42,36 @@ Latency is wall time per record on one 16 core CPU, no GPU. The models are `en_c
 | rules + statistical model + spaCy | 0.659 | 0.878 | 0.823 | 18% |
 | rules + statistical model + GLiNER PII | 0.712 | 0.893 | 0.850 | 31% |
 
-Rules are exact on validated identifiers (cards, IBANs, keys, e-mail, IP) and weak on names (recall 0.54) and addresses inside file paths. The statistical model fixes names but does not read a name written into a file name, where every configuration is weakest. GLiNER flags look-alikes freely: 59% of the hard negatives, so its precision on IBANs is 0.29.
+Rules are exact on validated identifiers (cards, IBANs, keys, e-mail, IP) and weak on names (recall 0.54). GLiNER flags look-alikes freely: 59% of the hard negatives.
 
 ### Schema drift, hidden fields, odd formats
 
-[`veilbench/structured.py`](veilbench/structured.py) never assumes which field holds what: it walks every JSON value and key, opens a string that is itself JSON, treats a mostly one type column as that type, uses a field name as a hint and never a requirement, and falls back to a plain text pass if a structured step fails. On 192 JSON and 80 CSV records (keys renamed to `f1` or `Nme`, a name inside a notes field, a key inside an escaped JSON string) with the rules alone it leaves an identifier readable in 107 JSON records against 137 for a flat pass, and in 61 CSV records against 69 ([`robustness.json`](docs/test-runs/robustness.json)). With the statistical model both paths leave 0 of 272, so there the structure buys nothing and costs about 17 times the time.
+[`veilbench/structured.py`](veilbench/structured.py) never assumes which field holds what: it walks every JSON value and key, opens a string that is itself JSON and uses a field name as a hint, never a requirement. On 272 records with renamed keys and hidden fields the rules alone leave an identifier readable in 168 against 206 for a flat pass, and with the statistical model both leave 0 ([`robustness.json`](docs/test-runs/robustness.json), detail in [`docs/more-results.md`](docs/more-results.md)).
 
 ### The five techniques, measured on a downstream task
 
-On 1,200 generated tickets ([`utility.json`](docs/test-runs/utility.json)) a six category classifier scores 0.775 on raw text and 0.786 to 0.817 after any technique, because identifiers are noise for that task. The techniques differ on the join key (the account e-mail, 246 customers): pseudonyms keep all 246, redaction leaves 1, anonymization 6, masking 241, and synthesis invents 1,197. [`docs/DECISIONS.md`](docs/DECISIONS.md) has the table and when each one fits.
+On 1,200 generated tickets ([`utility.json`](docs/test-runs/utility.json)) a six category classifier scores 0.775 on raw text and 0.786 to 0.817 after any technique. The techniques differ on the join key (246 customers): pseudonyms keep all 246, redaction leaves 1, masking 241. [`docs/DECISIONS.md`](docs/DECISIONS.md) has the table.
 
 ### Privacy techniques and an attack on them
 
-All on a generated population of 3,000 people with zip, birth year and gender, and an attacker who holds a named list of everyone ([`privacy.json`](docs/test-runs/privacy.json)):
-
-- **Linkage attack.** On 1,513 released rows with exact values the attacker re-identifies 722 (47.7%); 61.3% of rows are unique and the measured k is 1. After Mondrian k-anonymity the measured k is 5 and no row is re-identified, at 4.6% information loss. k of 25 costs 21.2%.
-- **Differential privacy.** A Laplace count at epsilon 0.1 is off by 9.9 on average (theory 10) and at epsilon 1 by 1.00, over 20,000 draws each. Against a membership attack the attacker is right 100% of the time at no noise, 70% at epsilon 1 and 52% at epsilon 0.1 (chance is 50%).
-- **Format preserving masking.** Digit identifiers are encrypted with FF1 (NIST SP 800-38G), which reproduces the published sample vectors ([`tests/test_ids_and_fpe.py`](tests/test_ids_and_fpe.py)); a card stays Luhn valid and an IBAN still validates.
-- **Names across documents.** `Maria Santos`, `SANTOS, MARIA` and `M. Santos` get one pseudonym and `Mario Santos` does not. At a threshold of 0.96, 80.9% of 2,150 name variants land in their person's cluster and none of 30 near twin pairs merge; 0.90 recovers 90.3% and merges 24 twins ([`cross_document_names.json`](docs/test-runs/cross_document_names.json)).
+On a generated population of 3,000 people, an attacker who holds a named list of everyone re-identifies 722 of 1,513 released rows (47.7%); after Mondrian k-anonymity the measured k is 5 and no row is re-identified, at 4.6% information loss ([`privacy.json`](docs/test-runs/privacy.json)). Digit identifiers are masked with FF1 (NIST SP 800-38G), which reproduces the published vectors ([`tests/test_ids_and_fpe.py`](tests/test_ids_and_fpe.py)). Differential privacy and cross document names: [`docs/more-results.md`](docs/more-results.md).
 
 ### The boundary: aliases out, originals back, a gate, a stream
 
-`veilbench scrub` swaps each identifier for a keyed alias like `[EMAIL_9c01ab33]`, the same value giving the same alias every time and another spelling of it a variant (`.1`), and `veilbench restore` puts the originals back from the vault. A secret is replaced and never stored. A gate refuses a text that still shows an identifier or a value the vault holds, and a stream scrubber holds back the tail so a name is not split between two pieces. Design and costs: [`docs/BOUNDARY.md`](docs/BOUNDARY.md); numbers: [`boundary.json`](docs/test-runs/boundary.json).
+`veilbench scrub` swaps each identifier for a keyed alias like `[EMAIL_9c01ab33]` and `veilbench restore` puts the originals back from the vault; a secret is replaced and never stored. A gate refuses a text that still shows an identifier, and a stream scrubber holds back the tail so a name is not split between two pieces. Design: [`docs/BOUNDARY.md`](docs/BOUNDARY.md); numbers: [`boundary.json`](docs/test-runs/boundary.json).
 
-- **The text comes back.** On the 800 records it came back exactly in all 800, with rules and with rules plus the model. Secrets turn up in about half of them, so those come back as placeholders on purpose.
-- **The gate.** Adding a value the vault holds to a clean text was refused 794 of 794 times with rules and 800 of 800 with the model. A gate is only as good as its detectors: with rules plus the model it released 743 of 800 outputs, 36 still showing an identifier nothing had found, and refused 57, 54 of them for a false alarm.
-- **The stream.** In pieces of 1,024 characters 1 record of 800 differs from a single pass with rules (2 with the model); at one character 23 do, mostly a name that only an e-mail address later in the record gives away, which had already gone out. Per piece the p95 is 1.1 ms with rules and 20 ms with the model.
+The text comes back exactly in 800 of 800 records. The gate refused a vault value added to a clean text 794 of 794 times with rules, and with rules plus the model it released 36 outputs that still showed an identifier nothing had found. The stream scrubber differs from a single pass in 1 record of 800 at 1,024 character pieces. Counts: [`docs/more-results.md`](docs/more-results.md).
+
+### Minors and payment data
+
+[`veilbench/minors/`](veilbench/minors/) is a detection profile for the data of a swim school: children's records and card payments. It finds a card number (a Luhn valid run of 13 to 19 digits with a real brand prefix), the security code, the expiry, an IBAN and a bank account number, and a child's name, birth date, age, school, swim level and a guardian's name and contact details. A record is a minor's record when a birth date or age in it says under 18, with the tier (under 13 or 13 to 17) taken from the youngest child on a given day; a record with child fields and no age is handled as under 13. [`policy.json`](veilbench/minors/policy.json) gives every finding an action for each technique and has no action that keeps a value; under 13 it allows no token and no year of birth, because a stable token follows a child across records. A gate refuses an output that still shows a card number, a security code or a minor's identifier. The PCI Security Standards Council and FTC COPPA pages the rules come from are quoted with URLs and read dates in [`docs/minors-and-payments-sources.md`](docs/minors-and-payments-sources.md).
+
+Command: `veilbench minors` ([`docs/minors-payments-run.md`](docs/minors-payments-run.md)). Sample: 1,036 generated records from 300 made up families (seed 11), with 287 card numbers, 158 security codes and 671 minors' records.
+
+- **Found.** 287 of 287 card numbers across seven brands, 158 of 158 security codes, and the right tier for 671 of 671 minors' records, including 198 of 198 children aged 12, 13, 17 or 18 and 37 of 37 whose birthday is the reference day or the next. Order numbers, tracking numbers and masked cards raised 0 false alarms.
+- **Readable after handling.** With the profile, in all four techniques, no card number, security code, child's name or birth date can be read in any of the 1,036 outputs. The existing generic rules with the existing five techniques leave all 158 security codes readable and a child's name or birth date in 822 of 915 records; their pseudonymize and synthesize put a card shaped number in 138 and 349 outputs.
+- **The gate** refused 0 of 4,144 profile outputs and all of the planted leaks: 287 of 287 card numbers, 158 of 158 security codes, 915 of 915 child's names and 413 of 413 birth dates added to a redacted output.
+- **Still readable:** 8 values, each a school written as an abbreviation (`Lahug ES`) in an e-mail. The gate cannot see what the detectors missed.
 
 ## How it fits together
 
@@ -98,7 +102,9 @@ veilbench benchmark --split ood --n 300 --seed 17 --no-llm
 veilbench privacy                          # k-anonymity, differential privacy, the linkage attack
 veilbench utility | xdoc | techniques | robustness
 veilbench boundary                         # the round trip, the egress gate and the stream (docs/test-runs/boundary.json)
+veilbench minors                           # the minors and payment data profile on generated swim school records (docs/minors-payments-run.md)
 veilbench anonymize file.json --technique pseudonymize
+veilbench minors-protect form.txt --technique redact       # the policy applied to one file; exit 3 and nothing written if the gate refuses
 ```
 
 A benchmark that is stopped (`--max-seconds`) resumes from the `.work/` folder.
@@ -106,24 +112,22 @@ A benchmark that is stopped (`--max-seconds`) resumes from the `.work/` folder.
 ## Tests
 
 ```
-python -m pytest                           # 133 tests, about 20 seconds
-python scripts/mutation_check.py           # breaks 59 guards one at a time, in a temporary copy
+python -m pytest                           # 259 tests, about 25 seconds
+python scripts/mutation_check.py           # breaks 83 guards one at a time, in a temporary copy
 ```
 
-The suite mixes unit tests with Hypothesis property tests. With perfect detection no technique leaves an identifier of its own record readable, over random corpora. A pseudonym is the same every time under one key and almost never under another. Every k-anonymous group has at least k rows, for any k. Laplace noise has no measurable bias. FF1 matches the NIST vectors and decrypts back. The text comes back exactly through the boundary, and any chunking of a stream gives what a single pass gives.
-
-[`scripts/mutation_check.py`](scripts/mutation_check.py) removes one guard at a time (the Luhn check, a check letter, the key in the pseudonym hash, the split that keeps k rows, the noise scale, and 42 more) and requires a failing test for each. Its first full run left six mutants alive and one pointing at code that had changed. Two were guards made dead by another one and were deleted. Four had no test that reached them and got one. Output: [`docs/test-runs/mutation_check.txt`](docs/test-runs/mutation_check.txt).
+The suite mixes unit tests with Hypothesis property tests: with perfect detection no technique leaves an identifier of its own record readable, FF1 matches the NIST vectors, and any chunking of a stream gives what a single pass gives. The minors and payment profile has Luhn edge cases, the under 13 and 13 to 17 line, planted leaks the gate must fail on and tests that break a rule on purpose. [`scripts/mutation_check.py`](scripts/mutation_check.py) removes one guard at a time (the Luhn check, the card brand prefix, the under 13 line, the gate's two layers, the key in the pseudonym hash) and requires a failing test for each; output: [`docs/test-runs/mutation_check.txt`](docs/test-runs/mutation_check.txt). What each file covers: [`docs/tests.md`](docs/tests.md).
 
 ## Limits
 
 - **The corpus is generated by the same code that trains the statistical model.** Its scores are for that corpus and for the held-out layouts above. Treat them as a comparison between methods, not as a rate to expect on other data.
-- **The rules have no name list.** A name is found only from a cue (a title, "my name is", a signature) or because its parts appear in an e-mail address elsewhere in the text. A lowercase token with no context is read as a hash, not a key. An address is found only in the layouts the patterns cover: US, Philippine and Spanish street forms, not an address written into a file path.
-- **Typed matching is strict on boundaries.** An address cut short or a name with a title counts as a miss in the typed table, even when it hides the value. The "readable after redaction" column is the fairer measure and is why it is reported.
-- **The LLM pass was measured on 27 records.** The free key allows a fixed number of tokens a day and a minute, shared with other work, so the claim for it is what it found in those records, not a rate.
-- **Names cannot always be told apart.** A bare `Ms. Santos` that fits two people is linked to neither, and a rule cannot split a Spanish double surname, so cross document recall stops near 81%.
-- **k-anonymity covers three columns.** It says nothing about a sensitive column shared by a whole group, or other columns an attacker holds.
-- **Pseudonymized names need a stored map** to reverse, since they come from keyed hashing; digit identifiers decrypt with the key.
-- **CPU only.** Latency is from one machine with 16 cores and no GPU; the structure aware path calls the model once per value.
+- **The rules have no name list.** A name is found only from a cue (a title, "my name is", a signature) or because its parts appear in an e-mail address in the text. An address is found only in US, Philippine and Spanish street forms, not inside a file path.
+- **The minors and payment profile detects the patterns it knows.** It was built and tested on generated swim school records written by the same code as its rules, so its 0 readable and 287 of 287 describe that sample, not a real school. A mistyped card number is missed, a school is read only after a field name or as `Lahug Elementary School`, and a child only from a field name, a cue such as `my son` or an age phrase. It cannot tell whether COPPA covers an operator or consent was given, and it is not legal advice or a compliance certification.
+- **The LLM pass was measured on 27 records** (a free key's daily token limit), so the claim for it is what it found there, not a rate.
+- **Names cannot always be told apart.** A bare `Ms. Santos` that fits two people is linked to neither, so cross document recall stops near 81%.
+- **k-anonymity covers three columns.** It says nothing about a sensitive column shared by a whole group.
+- **Pseudonymized names need a stored map** to reverse; digit identifiers decrypt with the key.
+- **CPU only.** Latency is from one machine with 16 cores and no GPU.
 
 ## Stack
 

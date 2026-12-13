@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "age": {"strict_under": 13, "minor_under": 18},
+  "bands": {"under13": "under 13", "13to17": "13 to 17"},
+  "techniques": ["redact", "mask", "pseudonymize", "anonymize"],
+  "labels": {
+    "CARD_NUMBER":     {"default": {"redact": "drop", "mask": "mask_last4", "pseudonymize": "token", "anonymize": "drop"}},
+    "CARD_CVV":        {"default": {"redact": "drop", "mask": "drop", "pseudonymize": "drop", "anonymize": "drop"}},
+    "CARD_EXPIRY":     {"default": {"redact": "drop", "mask": "mask_all", "pseudonymize": "drop", "anonymize": "drop"}},
+    "CARDHOLDER_NAME": {"default": {"redact": "drop", "mask": "mask_all", "pseudonymize": "token", "anonymize": "drop"}},
+    "IBAN":            {"default": {"redact": "drop", "mask": "mask_last4", "pseudonymize": "token", "anonymize": "drop"}},
+    "BANK_ACCOUNT":    {"default": {"redact": "drop", "mask": "mask_last4", "pseudonymize": "token", "anonymize": "drop"}},
+    "CHILD_NAME":      {"default": {"redact": "drop", "mask": "mask_all", "pseudonymize": "token", "anonymize": "drop"},
+                        "under13": {"pseudonymize": "drop"}},
+    "CHILD_DOB":       {"default": {"redact": "drop", "mask": "mask_all", "pseudonymize": "year_only", "anonymize": "year_only"},
+                        "under13": {"pseudonymize": "age_band", "anonymize": "age_band"}},
+    "CHILD_AGE":       {"default": {"redact": "drop", "mask": "mask_all", "pseudonymize": "age_band", "anonymize": "age_band"}},
+    "GUARDIAN_NAME":   {"default": {"redact": "drop", "mask": "mask_all", "pseudonymize": "token", "anonymize": "drop"},
+                        "under13": {"pseudonymize": "drop"}},
+    "GUARDIAN_PHONE":  {"default": {"redact": "drop", "mask": "mask_last4", "pseudonymize": "token", "anonymize": "drop"},
+                        "under13": {"mask": "mask_all", "pseudonymize": "drop"}},
+    "GUARDIAN_EMAIL":  {"default": {"redact": "drop", "mask": "mask_all", "pseudonymize": "token", "anonymize": "drop"},
+                        "under13": {"pseudonymize": "drop"}},
+    "HOME_ADDRESS":    {"default": {"redact": "drop", "mask": "mask_all", "pseudonymize": "token", "anonymize": "drop"},
+                        "under13": {"pseudonymize": "drop"}},
+    "SCHOOL":          {"default": {"redact": "drop", "mask": "mask_all", "pseudonymize": "school_stage", "anonymize": "school_stage"}},
+    "SWIM_LEVEL":      {"default": {"redact": "drop", "mask": "mask_all", "pseudonymize": "level_band", "anonymize": "level_band"}}
+  }
+}

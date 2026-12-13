@@ -1,0 +1,362 @@
+{
+ "n_families": 300,
+ "seed": 11,
+ "as_of": "2026-07-01",
+ "totals": {
+  "records": 1036,
+  "kinds": {
+   "registration": 472,
+   "parent_email": 187,
+   "payment": 300,
+   "trainee": 77
+  },
+  "truth_tiers": {
+   "under13": 407,
+   "adult": 57,
+   "unknown": 244,
+   "13to17": 264,
+   "none": 64
+  },
+  "card_numbers": 287,
+  "security_codes": 158,
+  "records_with_child_name_or_dob": 915,
+  "records_with_minor_identifier": 915,
+  "records_with_payment_value": 371
+ },
+ "detection": {
+  "per_label": {
+   "BANK_ACCOUNT": {
+    "found": 42,
+    "missed": 0,
+    "false_alarms": 0
+   },
+   "CARDHOLDER_NAME": {
+    "found": 236,
+    "missed": 0,
+    "false_alarms": 0
+   },
+   "CARD_CVV": {
+    "found": 158,
+    "missed": 0,
+    "false_alarms": 0
+   },
+   "CARD_EXPIRY": {
+    "found": 287,
+    "missed": 0,
+    "false_alarms": 0
+   },
+   "CARD_NUMBER": {
+    "found": 287,
+    "missed": 0,
+    "false_alarms": 0
+   },
+   "CHILD_AGE": {
+    "found": 441,
+    "missed": 0,
+    "false_alarms": 0
+   },
+   "CHILD_DOB": {
+    "found": 413,
+    "missed": 0,
+    "false_alarms": 0
+   },
+   "CHILD_NAME": {
+    "found": 915,
+    "missed": 0,
+    "false_alarms": 0
+   },
+   "GUARDIAN_EMAIL": {
+    "found": 502,
+    "missed": 0,
+    "false_alarms": 0
+   },
+   "GUARDIAN_NAME": {
+    "found": 864,
+    "missed": 0,
+    "false_alarms": 0
+   },
+   "GUARDIAN_PHONE": {
+    "found": 576,
+    "missed": 0,
+    "false_alarms": 0
+   },
+   "HOME_ADDRESS": {
+    "found": 356,
+    "missed": 0,
+    "false_alarms": 0
+   },
+   "IBAN": {
+    "found": 42,
+    "missed": 0,
+    "false_alarms": 0
+   },
+   "SCHOOL": {
+    "found": 518,
+    "missed": 8,
+    "false_alarms": 0
+   },
+   "SWIM_LEVEL": {
+    "found": 780,
+    "missed": 0,
+    "false_alarms": 0
+   }
+  },
+  "tier_confusion": {
+   "13to17 -> 13to17": 264,
+   "adult -> adult": 57,
+   "none -> none": 64,
+   "under13 -> under13": 407,
+   "unknown -> unknown": 244
+  },
+  "minors_records": 671,
+  "minors_records_right_tier": 671,
+  "minors_records_flagged_as_minor": 671,
+  "boundary": {
+   "age_boundary right": 198,
+   "age_boundary total": 198,
+   "birthday_edge right": 37,
+   "birthday_edge total": 37
+  },
+  "brands": {
+   "amex": {
+    "found": 29,
+    "total": 29
+   },
+   "diners": {
+    "found": 25,
+    "total": 25
+   },
+   "discover": {
+    "found": 49,
+    "total": 49
+   },
+   "jcb": {
+    "found": 30,
+    "total": 30
+   },
+   "mastercard": {
+    "found": 37,
+    "total": 37
+   },
+   "unionpay": {
+    "found": 46,
+    "total": 46
+   },
+   "visa": {
+    "found": 71,
+    "total": 71
+   }
+  },
+  "negative_hits": 0
+ },
+ "handling": [
+  {
+   "method": "raw, no handling",
+   "technique": "none",
+   "card_readable": 287,
+   "cvv_readable": 158,
+   "minor_records_readable": 915,
+   "child_name_or_dob_readable": 915,
+   "payment_records_readable": 371,
+   "card_shaped_in_output": 287,
+   "gate_refused": 999,
+   "readable_by_label": {
+    "BANK_ACCOUNT": 42,
+    "CARDHOLDER_NAME": 236,
+    "CARD_CVV": 158,
+    "CARD_EXPIRY": 287,
+    "CARD_NUMBER": 287,
+    "CHILD_DOB": 413,
+    "CHILD_NAME": 915,
+    "GUARDIAN_EMAIL": 502,
+    "GUARDIAN_NAME": 864,
+    "GUARDIAN_PHONE": 576,
+    "HOME_ADDRESS": 356,
+    "IBAN": 42,
+    "SCHOOL": 526,
+    "SWIM_LEVEL": 780
+   }
+  },
+  {
+   "method": "generic rules + existing technique",
+   "technique": "redact",
+   "card_readable": 0,
+   "cvv_readable": 158,
+   "minor_records_readable": 915,
+   "child_name_or_dob_readable": 822,
+   "payment_records_readable": 371,
+   "card_shaped_in_output": 0,
+   "gate_refused": 1028,
+   "readable_by_label": {
+    "BANK_ACCOUNT": 39,
+    "CARDHOLDER_NAME": 236,
+    "CARD_CVV": 158,
+    "CARD_EXPIRY": 287,
+    "CHILD_NAME": 822,
+    "GUARDIAN_NAME": 338,
+    "SCHOOL": 526,
+    "SWIM_LEVEL": 780
+   }
+  },
+  {
+   "method": "generic rules + existing technique",
+   "technique": "mask",
+   "card_readable": 0,
+   "cvv_readable": 158,
+   "minor_records_readable": 915,
+   "child_name_or_dob_readable": 822,
+   "payment_records_readable": 371,
+   "card_shaped_in_output": 0,
+   "gate_refused": 1028,
+   "readable_by_label": {
+    "BANK_ACCOUNT": 39,
+    "CARDHOLDER_NAME": 236,
+    "CARD_CVV": 158,
+    "CARD_EXPIRY": 287,
+    "CHILD_NAME": 822,
+    "GUARDIAN_NAME": 338,
+    "SCHOOL": 526,
+    "SWIM_LEVEL": 780
+   }
+  },
+  {
+   "method": "generic rules + existing technique",
+   "technique": "pseudonymize",
+   "card_readable": 0,
+   "cvv_readable": 158,
+   "minor_records_readable": 915,
+   "child_name_or_dob_readable": 822,
+   "payment_records_readable": 371,
+   "card_shaped_in_output": 138,
+   "gate_refused": 1002,
+   "readable_by_label": {
+    "BANK_ACCOUNT": 39,
+    "CARDHOLDER_NAME": 236,
+    "CARD_CVV": 158,
+    "CARD_EXPIRY": 287,
+    "CHILD_NAME": 822,
+    "GUARDIAN_NAME": 338,
+    "SCHOOL": 526,
+    "SWIM_LEVEL": 780
+   }
+  },
+  {
+   "method": "generic rules + existing technique",
+   "technique": "anonymize",
+   "card_readable": 0,
+   "cvv_readable": 158,
+   "minor_records_readable": 915,
+   "child_name_or_dob_readable": 822,
+   "payment_records_readable": 371,
+   "card_shaped_in_output": 0,
+   "gate_refused": 1028,
+   "readable_by_label": {
+    "BANK_ACCOUNT": 39,
+    "CARDHOLDER_NAME": 236,
+    "CARD_CVV": 158,
+    "CARD_EXPIRY": 287,
+    "CHILD_NAME": 822,
+    "GUARDIAN_NAME": 338,
+    "SCHOOL": 526,
+    "SWIM_LEVEL": 780
+   }
+  },
+  {
+   "method": "generic rules + existing technique",
+   "technique": "synthesize",
+   "card_readable": 0,
+   "cvv_readable": 158,
+   "minor_records_readable": 915,
+   "child_name_or_dob_readable": 822,
+   "payment_records_readable": 371,
+   "card_shaped_in_output": 349,
+   "gate_refused": 1000,
+   "readable_by_label": {
+    "BANK_ACCOUNT": 39,
+    "CARDHOLDER_NAME": 236,
+    "CARD_CVV": 158,
+    "CARD_EXPIRY": 287,
+    "CHILD_NAME": 822,
+    "GUARDIAN_NAME": 338,
+    "SCHOOL": 526,
+    "SWIM_LEVEL": 780
+   }
+  },
+  {
+   "method": "minors and payment profile",
+   "technique": "redact",
+   "card_readable": 0,
+   "cvv_readable": 0,
+   "minor_records_readable": 8,
+   "child_name_or_dob_readable": 0,
+   "payment_records_readable": 0,
+   "card_shaped_in_output": 0,
+   "gate_refused": 0,
+   "readable_by_label": {
+    "SCHOOL": 8
+   }
+  },
+  {
+   "method": "minors and payment profile",
+   "technique": "mask",
+   "card_readable": 0,
+   "cvv_readable": 0,
+   "minor_records_readable": 8,
+   "child_name_or_dob_readable": 0,
+   "payment_records_readable": 0,
+   "card_shaped_in_output": 0,
+   "gate_refused": 0,
+   "readable_by_label": {
+    "SCHOOL": 8
+   }
+  },
+  {
+   "method": "minors and payment profile",
+   "technique": "pseudonymize",
+   "card_readable": 0,
+   "cvv_readable": 0,
+   "minor_records_readable": 8,
+   "child_name_or_dob_readable": 0,
+   "payment_records_readable": 0,
+   "card_shaped_in_output": 0,
+   "gate_refused": 0,
+   "readable_by_label": {
+    "SCHOOL": 8
+   }
+  },
+  {
+   "method": "minors and payment profile",
+   "technique": "anonymize",
+   "card_readable": 0,
+   "cvv_readable": 0,
+   "minor_records_readable": 8,
+   "child_name_or_dob_readable": 0,
+   "payment_records_readable": 0,
+   "card_shaped_in_output": 0,
+   "gate_refused": 0,
+   "readable_by_label": {
+    "SCHOOL": 8
+   }
+  }
+ ],
+ "planted_leaks": {
+  "card number": {
+   "planted": 287,
+   "refused": 287
+  },
+  "security code": {
+   "planted": 158,
+   "refused": 158
+  },
+  "child's name": {
+   "planted": 915,
+   "refused": 915
+  },
+  "date of birth": {
+   "planted": 413,
+   "refused": 413
+  }
+ },
+ "profile_outputs_refused_by_gate": 0,
+ "profile_outputs": 4144
+}

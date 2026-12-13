@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "veilbench"
 version = "0.1.0"
-description = "A PII detection and anonymization lab: detectors benchmarked against each other, five transformations, k-anonymity, differential privacy and a linkage attack."
+description = "A PII detection and anonymization lab: detectors benchmarked against each other, five transformations, k-anonymity, differential privacy, a linkage attack and a minors and payment data profile."
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }
@@ -20,6 +20,9 @@ veilbench = "veilbench.cli:main"
 
 [tool.setuptools.packages.find]
 include = ["veilbench*"]
+
+[tool.setuptools.package-data]
+veilbench = ["minors/policy.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

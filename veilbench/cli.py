@@ -79,6 +79,43 @@ def cmd_boundary(args) -> int:
     return 0
 
 
+def cmd_minors(args) -> int:
+    """Run the minors and payment data profile over generated swim school records and write the measured table."""
+    import datetime as dt
+
+    from veilbench.evaluation.minors_run import run, to_markdown
+
+    res = run(args.n, args.seed, dt.date.fromisoformat(args.as_of))
+    command = f"veilbench minors --n {args.n} --seed {args.seed} --as-of {args.as_of}"
+    md = to_markdown(res, command)
+    sys.stdout.reconfigure(encoding="utf-8")
+    print(md)
+    args.doc.parent.mkdir(parents=True, exist_ok=True)
+    args.doc.write_text(md, encoding="utf-8")
+    _write(args.out, "minors_payments.json", res)
+    return 0
+
+
+def cmd_minors_protect(args) -> int:
+    import datetime as dt
+
+    from veilbench.minors import GateViolation, MinorsPaymentsProfile
+    from veilbench.minors.profile import DEMO_KEY
+
+    text = Path(args.file).read_text(encoding="utf-8") if args.file != "-" else sys.stdin.read()
+    key = _vault_key() if args.technique == "pseudonymize" else DEMO_KEY  # a token is a keyed hash, so only that technique needs the secret
+    profile = MinorsPaymentsProfile(as_of=dt.date.fromisoformat(args.as_of) if args.as_of else None, key=key)
+    try:
+        res = profile.protect(text, args.technique)
+    except GateViolation as e:
+        print(f"refused, nothing written: {e}", file=sys.stderr)
+        return 3
+    sys.stdout.reconfigure(encoding="utf-8")
+    sys.stdout.write(res.text)
+    print(f"\n[tier {res.tier}: {len(res.spans)} findings, actions {res.actions}]", file=sys.stderr)
+    return 0
+
+
 def _vault_key() -> bytes:
     import os
     key = os.environ.get("VEILBENCH_KEY", "").encode("utf-8")
@@ -165,8 +202,22 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("restore", help="put the originals back from the vault")
     p.add_argument("file")
     p.add_argument("--vault", default="vault.json")
+    p = sub.add_parser("minors", help="the minors and payment data profile, measured on generated swim school records")
+    p.add_argument("--n", type=int, default=300, help="number of generated families")
+    p.add_argument("--seed", type=int, default=11)
+    p.add_argument("--as-of", default="2026-07-01", help="the day ages are computed on")
+    p.add_argument("--out", type=Path, default=out_default)
+    p.add_argument("--doc", type=Path, default=Path("docs/minors-payments-run.md"))
+    p = sub.add_parser("minors-protect", help="apply the minors and payment policy to a file and refuse an output that still shows a card number, a security code or a minor's identifier")
+    p.add_argument("file")
+    p.add_argument("--technique", choices=["redact", "mask", "pseudonymize", "anonymize"], default="redact")
+    p.add_argument("--as-of", default=None, help="the day ages are computed on (default today)")
 
     a = ap.parse_args(argv)
+    if a.cmd == "minors":
+        return cmd_minors(a)
+    if a.cmd == "minors-protect":
+        return cmd_minors_protect(a)
     if a.cmd == "boundary":
         return cmd_boundary(a)
     if a.cmd == "scrub":
