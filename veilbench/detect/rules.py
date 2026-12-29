@@ -44,9 +44,14 @@ PHONE_RE = re.compile(r"(?<![\w+.-])\+?\(?\d[\d ().-]{6,17}\d(?![\w-])")
 ID_CONTEXT = re.compile(r"(?i)\b(?:id|dni|ssn|nric|tin|sss|philsys|passport)\b\W{0,3}(?:number|no\.?|#)?\s*(?:is|es|ay|:|=)?\s*$")
 # Australian numbers. Named ("TFN 123456782"), any 8 to 11 digits count, a mistyped one included. Unnamed, only the way they
 # are printed (TFN 3-3-3, Medicare 4-5-1) and only with a right check digit, so an order number is not taken for one.
-AU_NAMED_RE = re.compile(r"(?i)\b(?:tfn|tax file (?:number|no\.?)|medicare)(?:\s+(?:card|number|no\.?))*\s*(?:is\b|[:=#])?\s*(\d(?:[ -]?\d){7,10})(?!\w)")
+AU_NAMED_RE = re.compile(r"(?i)\b(?:tfn|tax file (?:number|no\.?)|medicare|ird)(?:\s+(?:card|number|no\.?))*\s*(?:is\b|[:=#])?\s*(\d(?:[ -]?\d){7,10})(?!\w)")
 TFN_PRINTED_RE = re.compile(r"(?<![\d+(])(?<![\d+)][ -])\d{3} \d{3} \d{3}(?![ -]?\d)(?!\w)")
 MEDICARE_PRINTED_RE = re.compile(r"(?<![\d+(])(?<![\d+)][ -])\d{4} \d{5} \d(?: \d)?(?![ -]?\d)(?!\w)")
+# Bank and licence numbers are taken only when named: they have no check digit that would tell them from an order number.
+BSB_RE = re.compile(r"(?i)\bBSB\b\s*(?:number|no\.?)?\s*(?:is\b|[:=#])?\s*(\d{3}[ -]?\d{3})(?![ -]?\d)")
+BANK_ACCOUNT_RE = re.compile(r"(?i)\b(?:account|acct|acc|a/c)(?:\s+(?:number|no\.?))?\s*(?:is\b|[:=#])?\s*(\d(?:[ -]?\d){5,9})(?![ -]?\d)(?!\w)")
+LICENCE_RE = re.compile(r"(?i)\b(?:driver'?s?|driving)\s+licen[cs]e(?:\s+(?:number|no\.?))?\s*(?:is\b|[:=#])?\s*((?=[A-Z]{0,3}\d{4})[A-Z0-9]{6,10})(?![A-Za-z0-9])")
+NHI_RE = re.compile(r"(?i)\bNHI\b(?:\s+(?:number|no\.?))?\s*(?:is\b|[:=#])?\s*([A-Z]{3}\d{2}(?:\d{2}|[A-Z]{2}))(?![A-Za-z0-9])")
 SPACED_ID_RE = re.compile(r"(?<![\w.])(?:[STst] )?\d(?: \d){6,8}(?: [A-Za-z])?(?![\w])")
 WORD_DIGITS = "zero|oh|one|two|three|four|five|six|seven|eight|nine"
 PHONE_WORDS_RE = re.compile(rf"(?i)\b(?:(?:{WORD_DIGITS})[ ,-]+){{7,15}}(?:{WORD_DIGITS})\b")
@@ -56,7 +61,12 @@ VERSION_CONTEXT = re.compile(r"(?i)(?:version|firmware|build|ver|release|v)\s*(?
 DATE_RE = re.compile(r"\b(?:\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{4}|(?:January|February|March|April|May|June|July|August|September|October|November|December) \d{1,2}, \d{4}|\d{1,2} (?:January|February|March|April|May|June|July|August|September|October|November|December) \d{4})\b")
 DOB_CONTEXT = re.compile(r"(?i)(?:date of birth|dob|born|birth ?date|birthday|fecha de nacimiento|nac[ií]|nacido|ipinanganak|birth date)")
 
+STREET = r"(?:St|Street|Ave|Avenue|Rd|Road|Lane|Ln|Dr|Drive|Court|Ct|Crescent|Cres|Place|Pl|Terrace|Tce|Parade|Pde|Highway|Hwy|Way|Close)"
+STREET_LINE = rf"(?:(?:Unit|Apt|Suite)\s*\d+,?\s*|\d{{1,4}}/)?\d{{1,5}}[A-Z]?\s+(?:[A-Z][A-Za-z'’-]+\s+){{1,3}}{STREET}\b\.?"
 ADDRESS_RES = [
+    # Australia: street, suburb, state and a four digit postcode. New Zealand: street, suburb, one of the main cities and a postcode.
+    re.compile(rf"\b{STREET_LINE},?\s+(?:[A-Z][A-Za-z'’-]+\s+){{0,2}}[A-Z][A-Za-z'’-]+,?\s+(?:NSW|VIC|QLD|SA|WA|TAS|ACT|NT)\s+\d{{4}}\b"),
+    re.compile(rf"\b{STREET_LINE},\s+(?:[A-Z][A-Za-z'’-]+(?:\s+[A-Z][A-Za-z'’-]+)?,\s+)?(?:Auckland|Wellington|Christchurch|Hamilton|Dunedin|Tauranga)\s+\d{{4}}\b"),
     re.compile(r"\b\d{1,5}\s+(?:[A-Z][a-z]+\s+){1,3}(?:St|Street|Ave|Avenue|Blvd|Boulevard|Rd|Road|Lane|Ln|Dr|Drive)\b\.?(?:,\s*(?:Apt|Unit|Suite)\s*\d+)?(?:,\s*[A-Z][A-Za-z .-]+,\s*[A-Z]{2}\s+\d{5})?"),
     re.compile(r"\b(?:Blk\s*\d+\s+Lot\s*\d+\s+)?\d{0,4}\s*[A-Z][A-Za-z-]+\s+(?:St\.|Street)(?:,\s*(?:Brgy\.|Barangay)\s+[A-Z][A-Za-z-]+)?(?:,\s*[A-Z][A-Za-z-]+(?:\s+[A-Z][A-Za-z-]+)*)?(?:,\s*Philippines)?(?:\s+\d{4})?"),
     re.compile(r"\b(?:Calle|C/)\s+(?:de\s+)?[A-Z][a-z]+(?:\s+\d{1,3}|,\s*\d{1,3}(?:,\s*\d+º\s*[A-D])?)(?:,\s*\d{5}\s+[A-Z][a-z]+)?"),
@@ -151,6 +161,13 @@ class RuleDetector:
         for m in AU_NAMED_RE.finditer(text):
             if not _overlaps_any(m.start(1), m.end(1), out):
                 add(m.start(1), m.end(1), "NATIONAL_ID")
+        named = [(NHI_RE, "NATIONAL_ID"), (LICENCE_RE, "NATIONAL_ID"), (BSB_RE, "IBAN")]
+        if BSB_RE.search(text):  # an account number is taken for one only beside a BSB
+            named.append((BANK_ACCOUNT_RE, "IBAN"))
+        for rx, label in named:
+            for m in rx.finditer(text):
+                if not _overlaps_any(m.start(1), m.end(1), out):
+                    add(m.start(1), m.end(1), label)
         for rx, valid in ((TFN_PRINTED_RE, ids.tfn_valid), (MEDICARE_PRINTED_RE, ids.medicare_valid)):
             for m in rx.finditer(text):
                 if valid(m.group(0)) and not _overlaps_any(m.start(), m.end(), out):

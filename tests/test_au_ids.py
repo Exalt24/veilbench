@@ -63,3 +63,36 @@ def test_every_named_number_is_redacted_whatever_its_check_digit():
         digits = "".join(rng.choice("0123456789") for _ in range(rng.choice((8, 9, 10, 11))))
         name = rng.choice(["TFN", "Tax File Number", "Medicare", "medicare card number"])
         assert ("NATIONAL_ID", digits) in found(f"{name}: {digits} thanks"), (name, digits)
+
+
+@pytest.mark.parametrize(
+    "text, label, value",
+    [
+        ("Ship it to 14 Wattle Road, Paddington QLD 4064 please", "ADDRESS", "14 Wattle Road, Paddington QLD 4064"),
+        ("I'm at Unit 3, 22 Harbour Street Sydney NSW 2000.", "ADDRESS", "Unit 3, 22 Harbour Street Sydney NSW 2000"),
+        ("Our office is 7/45 King William Road, Unley SA 5061", "ADDRESS", "7/45 King William Road, Unley SA 5061"),
+        ("Send it to 12 Queen Street, Ponsonby, Auckland 1011", "ADDRESS", "12 Queen Street, Ponsonby, Auckland 1011"),
+        ("BSB 062-000, account number 12345678", "IBAN", "062-000"),
+        ("BSB 062-000, account number 12345678", "IBAN", "12345678"),
+        ("My driver's licence number is 12345678.", "NATIONAL_ID", "12345678"),
+        ("Driving license: AB123456", "NATIONAL_ID", "AB123456"),
+        ("IRD number 49-091-850", "NATIONAL_ID", "49-091-850"),
+        ("NHI: ZZZ0016", "NATIONAL_ID", "ZZZ0016"),
+    ],
+)
+def test_australian_and_new_zealand_formats_are_found(text, label, value):
+    assert (label, value) in found(text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Your account 12345678 was closed",  # no BSB beside it
+        "The BSB is on your statement",
+        "Licence renewal fee: 123456",  # not a driver licence
+        "My driver's licence expired yesterday",
+        "We moved 14 boxes to Paddington",
+    ],
+)
+def test_unnamed_or_incomplete_australian_formats_are_left_alone(text):
+    assert not [v for lab, v in found(text) if lab in ("IBAN", "NATIONAL_ID", "ADDRESS")]
