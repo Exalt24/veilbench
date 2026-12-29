@@ -39,9 +39,9 @@
   },
   "model_load_seconds": {
    "rules": 0.0,
-   "stat": 5.92,
-   "spacy": 0.92,
-   "gliner": 2.08
+   "stat": 6.06,
+   "spacy": 1.01,
+   "gliner": 2.81
   },
   "stat_training": "1500 records, seed 1, split train"
  },
@@ -53,23 +53,23 @@
    "records": 300,
    "gt_spans": 2350,
    "overall": {
-    "tp": 1582,
+    "tp": 1583,
     "fp": 111,
-    "fn": 768,
-    "precision": 0.9344,
-    "recall": 0.6732,
-    "f1": 0.7826,
-    "f2": 0.7131
+    "fn": 767,
+    "precision": 0.9345,
+    "recall": 0.6736,
+    "f1": 0.7829,
+    "f2": 0.7134
    },
    "per_type": {
     "PERSON": {
-     "tp": 204,
+     "tp": 205,
      "fp": 0,
-     "fn": 698,
+     "fn": 697,
      "precision": 1.0,
-     "recall": 0.2262,
-     "f1": 0.3689,
-     "f2": 0.2676
+     "recall": 0.2273,
+     "f1": 0.3704,
+     "f2": 0.2688
     },
     "EMAIL": {
      "tp": 255,
@@ -173,31 +173,31 @@
      "f2": 0.7909
     },
     "hard_negative": {
-     "tp": 1457,
+     "tp": 1458,
      "fp": 111,
-     "fn": 723,
-     "precision": 0.9292,
-     "recall": 0.6683,
-     "f1": 0.7775,
-     "f2": 0.7081
+     "fn": 722,
+     "precision": 0.9293,
+     "recall": 0.6688,
+     "f1": 0.7778,
+     "f2": 0.7085
     },
     "meeting_notes": {
-     "tp": 582,
+     "tp": 583,
      "fp": 111,
-     "fn": 373,
-     "precision": 0.8398,
-     "recall": 0.6094,
-     "f1": 0.7063,
-     "f2": 0.6448
+     "fn": 372,
+     "precision": 0.8401,
+     "recall": 0.6105,
+     "f1": 0.7071,
+     "f2": 0.6458
     },
     "non_english": {
-     "tp": 1091,
+     "tp": 1092,
      "fp": 83,
-     "fn": 564,
-     "precision": 0.9293,
-     "recall": 0.6592,
-     "f1": 0.7713,
-     "f2": 0.6999
+     "fn": 563,
+     "precision": 0.9294,
+     "recall": 0.6598,
+     "f1": 0.7717,
+     "f2": 0.7004
     },
     "obfuscated": {
      "tp": 210,
@@ -209,16 +209,16 @@
      "f2": 0.7226
     },
     "ood": {
-     "tp": 1582,
+     "tp": 1583,
      "fp": 111,
-     "fn": 768,
-     "precision": 0.9344,
-     "recall": 0.6732,
-     "f1": 0.7826,
-     "f2": 0.7131
+     "fn": 767,
+     "precision": 0.9345,
+     "recall": 0.6736,
+     "f1": 0.7829,
+     "f2": 0.7134
     }
    },
-   "caught_rate": 0.6702,
+   "caught_rate": 0.6706,
    "leakage_rate": 0.87,
    "leaking_records": 261,
    "leakage_by_slice": {
@@ -260,7 +260,7 @@
    },
    "leaking_spans_by_type": {
     "PASSWORD": 69,
-    "PERSON": 698
+    "PERSON": 697
    },
    "hard_negatives": {
     "total": 585,
@@ -273,12 +273,12 @@
    ],
    "records_scored": 300,
    "latency_ms": {
-    "p50": 0.29,
-    "p95": 0.4,
-    "mean": 0.3
+    "p50": 0.32,
+    "p95": 0.43,
+    "mean": 0.32
    },
    "cost_per_1000_records": {
-    "compute_seconds_wall": 0.3,
+    "compute_seconds_wall": 0.32,
     "llm_usd": 0.0,
     "llm_tokens_in": 0,
     "llm_tokens_out": 0
@@ -557,12 +557,12 @@
    ],
    "records_scored": 300,
    "latency_ms": {
-    "p50": 11.23,
-    "p95": 14.46,
-    "mean": 11.64
+    "p50": 11.71,
+    "p95": 19.26,
+    "mean": 12.49
    },
    "cost_per_1000_records": {
-    "compute_seconds_wall": 11.64,
+    "compute_seconds_wall": 12.49,
     "llm_usd": 0.0,
     "llm_tokens_in": 0,
     "llm_tokens_out": 0
@@ -842,12 +842,12 @@
    ],
    "records_scored": 300,
    "latency_ms": {
-    "p50": 23.02,
-    "p95": 26.68,
-    "mean": 23.12
+    "p50": 24.24,
+    "p95": 31.01,
+    "mean": 24.64
    },
    "cost_per_1000_records": {
-    "compute_seconds_wall": 23.12,
+    "compute_seconds_wall": 24.64,
     "llm_usd": 0.0,
     "llm_tokens_in": 0,
     "llm_tokens_out": 0
@@ -1136,12 +1136,12 @@
    ],
    "records_scored": 300,
    "latency_ms": {
-    "p50": 72.11,
-    "p95": 89.73,
-    "mean": 73.61
+    "p50": 76.08,
+    "p95": 94.52,
+    "mean": 78.69
    },
    "cost_per_1000_records": {
-    "compute_seconds_wall": 73.61,
+    "compute_seconds_wall": 78.69,
     "llm_usd": 0.0,
     "llm_tokens_in": 0,
     "llm_tokens_out": 0
@@ -1417,12 +1417,12 @@
    ],
    "records_scored": 300,
    "latency_ms": {
-    "p50": 11.54,
-    "p95": 13.72,
-    "mean": 11.48
+    "p50": 12.16,
+    "p95": 15.0,
+    "mean": 12.15
    },
    "cost_per_1000_records": {
-    "compute_seconds_wall": 11.48,
+    "compute_seconds_wall": 12.15,
     "llm_usd": 0.0,
     "llm_tokens_in": 0,
     "llm_tokens_out": 0
@@ -1707,12 +1707,12 @@
    ],
    "records_scored": 300,
    "latency_ms": {
-    "p50": 60.52,
-    "p95": 77.83,
-    "mean": 61.97
+    "p50": 63.55,
+    "p95": 80.99,
+    "mean": 66.2
    },
    "cost_per_1000_records": {
-    "compute_seconds_wall": 61.97,
+    "compute_seconds_wall": 66.2,
     "llm_usd": 0.0,
     "llm_tokens_in": 0,
     "llm_tokens_out": 0

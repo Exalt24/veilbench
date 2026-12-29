@@ -4,7 +4,7 @@
    "technique": "redact",
    "records": 800,
    "verbatim_leaking_records": 0,
-   "reversible": false,
+   "reversible_by_key_holder": "no",
    "keeps_join": false,
    "keeps_format": false
   },
@@ -12,7 +12,7 @@
    "technique": "mask",
    "records": 800,
    "verbatim_leaking_records": 0,
-   "reversible": false,
+   "reversible_by_key_holder": "no",
    "keeps_join": false,
    "keeps_format": true
   },
@@ -20,7 +20,7 @@
    "technique": "pseudonymize",
    "records": 800,
    "verbatim_leaking_records": 0,
-   "reversible": true,
+   "reversible_by_key_holder": "numbers by decryption, names only from a stored map",
    "keeps_join": true,
    "keeps_format": true
   },
@@ -28,7 +28,7 @@
    "technique": "anonymize",
    "records": 800,
    "verbatim_leaking_records": 0,
-   "reversible": false,
+   "reversible_by_key_holder": "no",
    "keeps_join": false,
    "keeps_format": false
   },
@@ -36,7 +36,7 @@
    "technique": "synthesize",
    "records": 800,
    "verbatim_leaking_records": 0,
-   "reversible": false,
+   "reversible_by_key_holder": "no",
    "keeps_join": false,
    "keeps_format": true
   }

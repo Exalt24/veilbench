@@ -1,0 +1,40 @@
+{
+ "chats": 500,
+ "seed": 21,
+ "what": "generated support chats from one template, rules and the statistical detector",
+ "rows": {
+  "each spelling on its own": {
+   "customer_mentions": 2000,
+   "customer_mentions_readable": 197,
+   "staff_mentions": 670,
+   "staff_mentions_readable": 451,
+   "chats_where_the_customer_has_one_alias": 0,
+   "chats_where_customer_and_staff_share_an_alias": 0,
+   "partner_chats_with_a_replaced_partner": 100,
+   "partner_wrongly_given_the_customer_alias": 0,
+   "chats_restored_exactly": 500
+  },
+  "linked in the conversation": {
+   "customer_mentions": 2000,
+   "customer_mentions_readable": 0,
+   "staff_mentions": 670,
+   "staff_mentions_readable": 383,
+   "chats_where_the_customer_has_one_alias": 435,
+   "chats_where_customer_and_staff_share_an_alias": 0,
+   "partner_chats_with_a_replaced_partner": 100,
+   "partner_wrongly_given_the_customer_alias": 35,
+   "chats_restored_exactly": 500
+  },
+  "linked, with the staff list": {
+   "customer_mentions": 2000,
+   "customer_mentions_readable": 0,
+   "staff_mentions": 670,
+   "staff_mentions_readable": 0,
+   "chats_where_the_customer_has_one_alias": 434,
+   "chats_where_customer_and_staff_share_an_alias": 0,
+   "partner_chats_with_a_replaced_partner": 100,
+   "partner_wrongly_given_the_customer_alias": 35,
+   "chats_restored_exactly": 500
+  }
+ }
+}

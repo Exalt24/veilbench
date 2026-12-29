@@ -12,6 +12,8 @@ A customer's text is scrubbed before an outside model reads it and put back afte
 
 **One value, several spellings, exact restore.** `Maria.Santos@Example.com` and `maria.santos@example.com` share an alias, and the second spelling gets a variant number (`[EMAIL_9c01ab33.1]`). The vault keeps each spelling it saw, so the restored text is the text that went in, byte for byte. Collapsing both to one stored form would be tidier and would silently rewrite the customer's text.
 
+**One person, one alias, inside a text.** "Megan Cole", "Megan" and "Mrs. Cole" share an alias when only one full name in the text could own the short form. Two people called Megan stay apart, and so do a "Mr. Cole" and a "Mrs. Cole", because a wrong link joins two people's records and a missed one only splits one. The price is the case nothing in the text can settle, such as a partner who shares the family name and is never named in full. Measured on generated chats in [`more-results.md`](more-results.md); `Boundary(..., link=False)` turns it off.
+
 **A secret is never stored.** An API key, token, password or card number gets an alias, but the vault records no spelling for it, so there is nothing to restore and the placeholder stays a placeholder after the round trip. A reversible secret would make the vault the most valuable file in the building; the vault keeps only a keyed hash of a secret (so the same key still gets the same alias), and the test dumps the vault and looks for the secret in it, in its own spelling and in a lower case one.
 
 **Text that already looks like an alias is aliased too.** If the input contains `[PERSON_deadbeef]`, a restore would turn it into whatever the vault holds under that id, or flag it as forged. It gets its own alias instead, and comes back as the text it was. The restore is a single pass, so an original that looks like an alias is never read again.
@@ -33,24 +35,24 @@ A customer's text is scrubbed before an outside model reads it and put back afte
 | text comes back exactly | 800 of 800 | 800 of 800 |
 | records holding a secret, which stays a placeholder | 407 | 413 |
 | a value the vault holds, added back to the clean text, refused | 794 of 794 | 800 of 800 |
-| outputs the gate released | 720 | 743 |
-| of those, still showing an identifier | 392 | 36 |
-| outputs the gate refused | 80 | 57 |
-| of those, showing nothing readable (false alarm) | 0 | 54 |
-| one pass, records with an identifier readable | 472 | 39 |
+| outputs the gate released | 797 | 744 |
+| of those, still showing an identifier | 383 | 26 |
+| outputs the gate refused | 3 | 56 |
+| of those, showing nothing readable (false alarm) | 0 | 55 |
+| one pass, records with an identifier readable | 386 | 27 |
 
-The gate adds no recall of its own. With rules alone it released 392 texts that still showed an identifier because the rules never found it; with the model that falls to 36. What it adds is the fail closed behaviour and the vault lookup, which refuses a known value wherever it shows up. The 54 false alarms come from the model reading the words next to an alias as a name; a gate that cries wolf on 7 percent of outputs is the price of a model behind it.
+The gate adds no recall of its own. With rules alone it released 383 texts that still showed an identifier because the rules never found it; with the model that falls to 26. What it adds is the fail closed behaviour and the vault lookup, which refuses a known value wherever it shows up. The 55 false alarms come from the model reading the words next to an alias as a name; a gate that cries wolf on 7 percent of outputs is the price of a model behind it.
 
 Streaming, pieces of 1, 16, 128 and 1,024 characters against one pass:
 
-| piece size | records that differ from one pass (rules) | identifier readable (rules, one pass 472) | p50 and p95 ms per piece (rules) | records that differ (model) | p50 and p95 ms per piece (model) |
+| piece size | records that differ from one pass (rules) | identifier readable (rules, one pass 386) | p50 and p95 ms per piece (rules) | records that differ (model) | p50 and p95 ms per piece (model) |
 |---|---|---|---|---|---|
-| 1 | 23 | 483 | 0.11 and 0.26 | not run | not run |
-| 16 | 21 | 481 | 0.14 and 0.34 | 6 | 10.7 and 18.3 |
-| 128 | 11 | 478 | 0.24 and 0.58 | 5 | 11.0 and 16.4 |
-| 1,024 | 1 | 472 | 0.38 and 1.09 | 2 | 11.2 and 20.3 |
+| 1 | 158 | 459 | 0.13 and 0.28 | not run | not run |
+| 16 | 156 | 457 | 0.15 and 0.34 | 93 | 11.4 and 15.5 |
+| 128 | 141 | 446 | 0.25 and 0.49 | 75 | 11.9 and 17.6 |
+| 1,024 | 80 | 388 | 0.30 and 0.74 | 65 | 12.2 and 17.3 |
 
-The records that differ are mostly one case: a name that only an e-mail address later in the record gives away. A single pass sees the address and finds the name wherever it stands; the stream had already sent the name. A tail longer than 96 characters would shift where the hole is, not close it. Latency is per piece on one 16 core CPU, no GPU, and is the detector run over the held tail plus the new piece, so it grows with the model, not with the length of the stream.
+The records differ for one reason: a stream can only look backwards. A single pass that sees a full name or an e-mail address late in a record finds the first name earlier in it and gives it the same alias. The stream has already sent that part, so with rules alone the name stays readable (457 records against 386 at 16 characters) or gets an alias of its own. With the statistical model the difference in readable records is 2 (29 against 27). A tail longer than 96 characters would move this limit, not remove it. Latency is per piece on one 16 core CPU, no GPU, and is the detector run over the held tail plus the new piece, so it grows with the model, not with the length of the stream.
 
 ## What the tests check
 

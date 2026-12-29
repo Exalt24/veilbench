@@ -65,7 +65,7 @@
 {"rec": "r00064", "config": "rules", "set": "all", "spans": [[33, 58, "EMAIL"], [142, 161, "CREDIT_CARD"], [245, 257, "PHONE"], [258, 293, "ADDRESS"]]}
 {"rec": "r00065", "config": "rules", "set": "all", "spans": [[24, 38, "EMAIL"], [83, 128, "ADDRESS"], [150, 162, "PHONE"], [249, 266, "PHONE"], [267, 312, "ADDRESS"]]}
 {"rec": "r00066", "config": "rules", "set": "all", "spans": [[31, 64, "EMAIL"], [109, 143, "ADDRESS"], [206, 218, "PHONE"], [258, 270, "PHONE"], [271, 305, "ADDRESS"]]}
-{"rec": "r00067", "config": "rules", "set": "all", "spans": [[9, 20, "PHONE"], [33, 46, "PERSON"], [117, 129, "PHONE"], [147, 216, "API_KEY"], [290, 316, "EMAIL"], [377, 410, "ADDRESS"]]}
+{"rec": "r00067", "config": "rules", "set": "all", "spans": [[9, 20, "PHONE"], [33, 46, "PERSON"], [48, 65, "PERSON"], [117, 129, "PHONE"], [147, 216, "API_KEY"], [290, 316, "EMAIL"], [377, 410, "ADDRESS"]]}
 {"rec": "r00068", "config": "rules", "set": "all", "spans": [[9, 20, "PHONE"], [87, 96, "NATIONAL_ID"], [105, 114, "DATE_OF_BIRTH"], [141, 190, "ADDRESS"], [240, 249, "PHONE"], [277, 296, "CREDIT_CARD"]]}
 {"rec": "r00069", "config": "rules", "set": "all", "spans": [[9, 20, "PHONE"], [96, 112, "PHONE"], [130, 162, "API_KEY"], [245, 264, "CREDIT_CARD"], [308, 323, "NATIONAL_ID"], [332, 342, "DATE_OF_BIRTH"]]}
 {"rec": "r00070", "config": "rules", "set": "all", "spans": [[31, 54, "EMAIL"], [140, 171, "CREDIT_CARD"], [209, 272, "ADDRESS"], [312, 328, "PHONE"], [329, 392, "ADDRESS"]]}

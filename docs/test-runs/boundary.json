@@ -12,47 +12,47 @@
     "records_with_a_secret": 407
    },
    "gate": {
-    "released": 720,
-    "refused": 80,
-    "released_with_an_identifier_still_readable": 392,
+    "released": 797,
+    "refused": 3,
+    "released_with_an_identifier_still_readable": 383,
     "refused_although_nothing_was_readable": 0,
     "a_value_the_vault_holds_added_back": {
      "tries": 794,
      "refused": 794
     }
    },
-   "batch_records_with_an_identifier_readable": 472,
+   "batch_records_with_an_identifier_readable": 386,
    "stream": {
     "1": {
-     "records_that_differ_from_one_pass": 23,
-     "records_with_an_identifier_readable": 483,
-     "ms_per_piece_p50": 0.11,
-     "ms_per_piece_p95": 0.26,
-     "ms_per_piece_max": 16.5
+     "records_that_differ_from_one_pass": 158,
+     "records_with_an_identifier_readable": 459,
+     "ms_per_piece_p50": 0.13,
+     "ms_per_piece_p95": 0.28,
+     "ms_per_piece_max": 3.54
     },
     "16": {
-     "records_that_differ_from_one_pass": 21,
-     "records_with_an_identifier_readable": 481,
-     "ms_per_piece_p50": 0.14,
+     "records_that_differ_from_one_pass": 156,
+     "records_with_an_identifier_readable": 457,
+     "ms_per_piece_p50": 0.15,
      "ms_per_piece_p95": 0.34,
-     "ms_per_piece_max": 0.92
+     "ms_per_piece_max": 1.77
     },
     "128": {
-     "records_that_differ_from_one_pass": 11,
-     "records_with_an_identifier_readable": 478,
-     "ms_per_piece_p50": 0.24,
-     "ms_per_piece_p95": 0.58,
-     "ms_per_piece_max": 1.11
+     "records_that_differ_from_one_pass": 141,
+     "records_with_an_identifier_readable": 446,
+     "ms_per_piece_p50": 0.25,
+     "ms_per_piece_p95": 0.49,
+     "ms_per_piece_max": 2.75
     },
     "1024": {
-     "records_that_differ_from_one_pass": 1,
-     "records_with_an_identifier_readable": 472,
-     "ms_per_piece_p50": 0.38,
-     "ms_per_piece_p95": 1.09,
-     "ms_per_piece_max": 2.21
+     "records_that_differ_from_one_pass": 80,
+     "records_with_an_identifier_readable": 388,
+     "ms_per_piece_p50": 0.3,
+     "ms_per_piece_p95": 0.74,
+     "ms_per_piece_max": 1.94
     }
    },
-   "seconds": 43
+   "seconds": 48
   },
   "rules + statistical model": {
    "round_trip": {
@@ -61,40 +61,40 @@
     "records_with_a_secret": 413
    },
    "gate": {
-    "released": 743,
-    "refused": 57,
-    "released_with_an_identifier_still_readable": 36,
-    "refused_although_nothing_was_readable": 54,
+    "released": 744,
+    "refused": 56,
+    "released_with_an_identifier_still_readable": 26,
+    "refused_although_nothing_was_readable": 55,
     "a_value_the_vault_holds_added_back": {
      "tries": 800,
      "refused": 800
     }
    },
-   "batch_records_with_an_identifier_readable": 39,
+   "batch_records_with_an_identifier_readable": 27,
    "stream": {
     "16": {
-     "records_that_differ_from_one_pass": 6,
-     "records_with_an_identifier_readable": 41,
-     "ms_per_piece_p50": 10.73,
-     "ms_per_piece_p95": 18.34,
-     "ms_per_piece_max": 77.6
+     "records_that_differ_from_one_pass": 93,
+     "records_with_an_identifier_readable": 29,
+     "ms_per_piece_p50": 11.35,
+     "ms_per_piece_p95": 15.47,
+     "ms_per_piece_max": 32.92
     },
     "128": {
-     "records_that_differ_from_one_pass": 5,
-     "records_with_an_identifier_readable": 41,
-     "ms_per_piece_p50": 10.95,
-     "ms_per_piece_p95": 16.44,
-     "ms_per_piece_max": 25.79
+     "records_that_differ_from_one_pass": 75,
+     "records_with_an_identifier_readable": 29,
+     "ms_per_piece_p50": 11.92,
+     "ms_per_piece_p95": 17.64,
+     "ms_per_piece_max": 41.89
     },
     "1024": {
-     "records_that_differ_from_one_pass": 2,
-     "records_with_an_identifier_readable": 40,
-     "ms_per_piece_p50": 11.22,
-     "ms_per_piece_p95": 20.26,
-     "ms_per_piece_max": 54.87
+     "records_that_differ_from_one_pass": 65,
+     "records_with_an_identifier_readable": 27,
+     "ms_per_piece_p50": 12.19,
+     "ms_per_piece_p95": 17.31,
+     "ms_per_piece_max": 33.56
     }
    },
-   "seconds": 351
+   "seconds": 353
   }
  }
 }
