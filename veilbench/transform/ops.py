@@ -30,6 +30,11 @@ TECHNIQUES = ["redact", "mask", "pseudonymize", "anonymize", "synthesize"]
 DIGIT_TYPES = {"PHONE", "CREDIT_CARD", "NATIONAL_ID", "IBAN"}
 
 
+def name_tokens(s: str) -> set[str]:
+    """The words of a value as a reader sees them: "mary_valdez76" holds "mary" and "valdez"."""
+    return {fold(t) for t in re.findall(r"[^\W\d_]+", s)}
+
+
 def canon_email(s: str) -> str:
     t = s.lower().replace("%40", "@")
     t = re.sub(r"\s*\[at\]\s*|\s*\(at\)\s*", "@", t)
@@ -171,7 +176,9 @@ class Transformer:
             return "[DATE_OF_BIRTH]"
         d, style = parsed
         shift = int.from_bytes(self._h("dob", d.isoformat())[:2], "big") % 700 - 350 or 1
-        return _format_date(d + dt.timedelta(days=shift), style)
+        out = _format_date(d + dt.timedelta(days=shift), style)
+        # "6/1/1955" reads two ways, so a shifted date can print exactly as the original did
+        return out if out != surface.strip() else _format_date(d + dt.timedelta(days=shift + 1), style)
 
     def _pseudo(self, surface: str, label: str) -> str:
         if label == "PERSON":
@@ -238,7 +245,7 @@ class Transformer:
         for _ in range(60):
             out = self._draw(surface, label)
             # a stand-in that happens to contain a real name from this document would leak it: draw again
-            if not ({fold(t) for t in re.findall(r"\w+", out)} & self._avoid):
+            if not (name_tokens(out) & self._avoid):
                 break
         self._synth_memo[memo_key] = out
         return out
@@ -292,7 +299,7 @@ class Transformer:
     def apply(self, text: str, spans: list[Span]) -> str:
         if self.technique == "synthesize":
             self._synth_memo = {}  # a fresh value per document: nothing links two documents
-        self._avoid = {fold(t) for s in spans if s.label == "PERSON" for t in re.findall(r"\w+", text[s.start:s.end])}
+        self._avoid = {t for s in spans if s.label == "PERSON" for t in name_tokens(text[s.start:s.end])}
         out, pos = [], 0
         for s in sorted(spans):
             if s.start < pos:

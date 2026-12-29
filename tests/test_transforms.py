@@ -30,6 +30,33 @@ def test_no_identifier_survives_over_random_worlds(seed, technique):
         assert not verbatim_leak(rec, tr.apply(rec.text, rec.spans)), (technique, rec.id)
 
 
+def test_a_synthetic_email_never_carries_a_real_first_name():
+    """A random world once gave a stand-in "mary_valdez" in a document that held the name Mary."""
+    tr = Transformer("synthesize", seed=765)  # one transformer for the whole world: the draws follow on from each other
+    for r in generate_corpus(15, 765):
+        assert not verbatim_leak(r, tr.apply(r.text, r.spans)), r.id
+
+
+def test_a_shifted_birth_date_never_prints_as_the_original():
+    for seed in (530, 0):
+        tr = Transformer("pseudonymize", seed=seed)
+        for day in range(1, 13):
+            for month in range(1, 13):
+                value = f"{day}/{month}/1955"
+                assert tr.replacement(value, "DATE_OF_BIRTH") != value
+
+
+def test_the_leak_count_reads_one_number_at_a_time():
+    """An order id on one line and a masked phone on the next are not the phone number."""
+    records = generate_corpus(15, 40)
+    for rec in records:
+        assert not verbatim_leak(rec, Transformer("mask", seed=40).apply(rec.text, rec.spans)), rec.id
+    rec = records[1]
+    phone = next(s for s in rec.spans if s.label == "PHONE")
+    spaced = " ".join(rec.text[phone.start:phone.end].lstrip("+"))
+    assert phone in verbatim_leak(rec, f"call {spaced} today")
+
+
 def test_text_outside_the_spans_is_untouched(corpus):
     rec = next(r for r in corpus if r.kind == "ticket")
     out = Transformer("redact").apply(rec.text, rec.spans)

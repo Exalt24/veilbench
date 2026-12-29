@@ -5,7 +5,8 @@ A customer's text is scrubbed before it goes to an outside model and put back af
 scrub     every identifier becomes an alias like `[PERSON_3fa9c1d2]`. The alias is a keyed hash of the value, so the same
           value gets the same alias in every document and every run, and a different key gives different aliases. Another
           spelling of the same value (`Maria@x.com`, `maria@x.com`) keeps the alias and adds a variant number
-          (`[EMAIL_9c01ab33.1]`) so the text comes back exactly as it was written.
+          (`[EMAIL_9c01ab33.1]`) so the text comes back exactly as it was written. Inside one text, a first name or
+          "Mrs Foster" takes the alias of the one full name it can stand for (`transform/convo.py`).
 restore   an alias the vault issued goes back to the original. An alias nobody issued is reported and left alone. A
           secret (key, token, password, card) is never stored, so its placeholder stays a placeholder on the way back.
 egress    a text may only leave if no value the vault holds and nothing the detectors can find is still readable in it.
@@ -25,15 +26,20 @@ from dataclasses import dataclass, field
 from typing import Callable, Iterable
 
 from veilbench.detect.base import merge_spans
+from veilbench.detect.rules import NOT_NAMES, STOP_NAMES
 from veilbench.schema import SECRET_TYPES, Span
+from veilbench.transform import convo
 from veilbench.transform.ops import canon_email
 from veilbench.transform.xdoc import fold
+
+_NEVER_A_NAME = frozenset(NOT_NAMES) | frozenset(STOP_NAMES)
 
 Detect = Callable[[str], list[Span]]
 
 ALIAS_RE = re.compile(r"\[([A-Za-z_]{3,16})_([0-9A-Fa-f]{8})(?:\.(\d{1,3}))?\]")
 DIGIT_LABELS = {"PHONE", "CREDIT_CARD", "NATIONAL_ID", "IBAN"}
 LITERAL = "ALIASLIKE"  # text that already looks like an alias: it is aliased too, so it can never be mistaken for one of ours
+NAME_CAN_GROW = 32  # in a stream, a name that ends this close to the last character received may still be arriving
 
 
 class BoundaryViolation(Exception):
@@ -85,8 +91,9 @@ class Vault:
                 return digest
             salt += 1  # two values met on one id: the later one takes the next id, deterministically
 
-    def alias_for(self, surface: str, label: str) -> str:
-        canon = canonical(surface, label)
+    def alias_for(self, surface: str, label: str, same_as: str | None = None) -> str:
+        """The alias for `surface`. `same_as` names the value it stands for, so a short form shares that value's alias."""
+        canon = canonical(same_as or surface, label)
         kept = self._kept(label, canon)
         ident = self._by_canon.get((label, kept))
         if ident is None:
@@ -165,19 +172,41 @@ class Release:
 
 
 class Boundary:
-    def __init__(self, detect: Detect, vault: Vault, dictionary: dict[str, Iterable[str]] | None = None) -> None:
+    def __init__(self, detect: Detect, vault: Vault, dictionary: dict[str, Iterable[str]] | None = None, link: bool = True) -> None:
         self.detect_base = detect
         self.vault = vault
         self.dictionary = {lab: list(vs) for lab, vs in (dictionary or {}).items()}
+        self.link = link  # off gives each spelling of a name its own alias and looks for no bare first or family names
 
     # ------------------------------------------------------------------ detection
-    def spans(self, text: str) -> list[Span]:
+    def full_names(self, text: str, spans: list[Span], earlier: Iterable[str] = ()) -> list[str]:
+        """The full names a short mention in this text may stand for: those found in it, those listed by the customer, `earlier` ones."""
+        here = [text[s.start:s.end] for s in spans if s.label == "PERSON"]
+        return [n for n in dict.fromkeys([*earlier, *self.dictionary.get("PERSON", []), *here]) if convo.is_full(n)]
+
+    def spans(self, text: str, earlier: Iterable[str] = ()) -> list[Span]:
         """Detectors, the customer's own list and every value the vault already holds, merged by priority."""
         found = list(self.detect_base(text))
         known = [(lab, f) for lab, f in self.vault.surfaces() if lab not in SECRET_TYPES]
         pairs = [(lab, v) for lab, vs in self.dictionary.items() for v in vs] + known
-        found += LookupDetector(pairs).detect(text)
+        worded = {v for lab, v in pairs if lab == "PERSON" and fold(v) in convo.WORD_NAMES}  # "Will" must not catch "will"
+        found += LookupDetector([(lab, v) for lab, v in pairs if v not in worded]).detect(text)
+        found += [Span(a, b, "PERSON", "lookup") for a, b in convo.find_words(text, sorted(worded))]
         merged = merge_spans(found)
+        if self.link:
+            seen = [text[s.start:s.end] for s in merged if s.label == "PERSON"]
+            words = convo.name_words([*self.full_names(text, merged, earlier), *seen], _NEVER_A_NAME)
+            for a, b in convo.find_words(text, words):
+                under = [s for s in merged if s.start < b and a < s.end]
+                if any(s.label == "PERSON" and s.start <= a and b <= s.end for s in under):
+                    continue  # one finding already covers the whole word
+                # A rule or the caller's list keeps its place. A model's guess of another type inside a known name does not:
+                # the statistical model reads some first names as a birth date.
+                if any(s.label != "PERSON" and (s.source in ("rules", "lookup") or s.start < a or s.end > b) for s in under):
+                    continue
+                # a detector may have found half of it ("Ms. de" of "Ms. de Guzman"): the two become one finding
+                start, end = min([a, *(s.start for s in under)]), max([b, *(s.end for s in under)])
+                merged = [s for s in merged if s not in under] + [Span(start, end, "PERSON", "convo")]
         taken = [(s.start, s.end) for s in merged]
         for m in ALIAS_RE.finditer(text):
             if not any(a < m.end() and m.start() < b for a, b in taken):
@@ -185,13 +214,16 @@ class Boundary:
         return sorted(merged)
 
     # ------------------------------------------------------------------ out and back
-    def _replace(self, text: str, spans: list[Span], issued: list[str]) -> str:
+    def _replace(self, text: str, spans: list[Span], issued: list[str], full: Iterable[str] = ()) -> str:
         out, pos = [], 0
+        full = list(full)
+        apart = convo.two_households([text[s.start:s.end] for s in spans if s.label == "PERSON"])
         for s in sorted(spans):
             if s.start < pos:
                 continue
             out.append(text[pos:s.start])
-            alias = self.vault.alias_for(text[s.start:s.end], s.label)
+            same_as = convo.owner(text[s.start:s.end], full, apart) if self.link and s.label == "PERSON" else None
+            alias = self.vault.alias_for(text[s.start:s.end], s.label, same_as)
             issued.append(alias)
             out.append(alias)
             pos = s.end
@@ -200,7 +232,8 @@ class Boundary:
 
     def scrub(self, text: str) -> Scrubbed:
         issued: list[str] = []
-        return Scrubbed(self._replace(text, self.spans(text), issued), issued)
+        spans = self.spans(text)
+        return Scrubbed(self._replace(text, spans, issued, self.full_names(text, spans)), issued)
 
     def restore(self, text: str, expect: Iterable[str] = ()) -> Restored:
         unknown, unrestorable = [], []
@@ -247,7 +280,8 @@ class StreamScrubber:
     The last `holdback` characters stay in the buffer: any identifier that starts earlier and ends there is already
     whole, and anything nearer the end can still grow with the next piece. The cut is moved back to a whitespace
     boundary and in front of any identifier it would split. `context` characters of already sent text stay in view so a
-    cue just before the cut ("my name is") still counts.
+    cue just before the cut ("my name is") still counts. A stream can only look backwards: a short name takes a full
+    name's alias once the full name has gone by.
     """
 
     def __init__(self, boundary: Boundary, holdback: int = 96, context: int = 64) -> None:
@@ -257,6 +291,7 @@ class StreamScrubber:
         self._ctx = ""
         self._buf = ""
         self.issued: list[str] = []
+        self.full: list[str] = []
         self.latencies_ms: list[float] = []
 
     def feed(self, chunk: str) -> str:
@@ -277,7 +312,7 @@ class StreamScrubber:
         text = self._ctx + self._buf
         if not text[base:]:
             return ""
-        spans = self.b.spans(text)
+        spans = self.b.spans(text, self.full)
         if final:
             cut = len(text)
         else:
@@ -285,6 +320,10 @@ class StreamScrubber:
             if cut <= base:
                 return ""
         inside = [s for s in spans if s.start >= base and s.end <= cut]
+        # A name with text after it can no longer grow. One at the very end may still be arriving ("Carlos Dol"), and
+        # remembering that half would make it a second person with the same first name.
+        whole = [s for s in spans if final or s.end <= max(cut, len(text) - NAME_CAN_GROW)]
+        self.full = self.b.full_names(text, whole, self.full)
         shifted = [Span(s.start - base, s.end - base, s.label, s.source) for s in inside]
         piece = self._replace(text[base:cut], shifted)
         self._ctx = text[max(0, cut - self.context):cut]
@@ -292,7 +331,7 @@ class StreamScrubber:
         return piece
 
     def _replace(self, raw: str, spans: list[Span]) -> str:
-        return self.b._replace(raw, spans, self.issued)
+        return self.b._replace(raw, spans, self.issued, self.full)
 
     def _safe_cut(self, text: str, spans: list[Span], base: int) -> int:
         cut = len(text) - self.holdback

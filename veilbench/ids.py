@@ -82,6 +82,22 @@ def nric_valid(s: str) -> bool:
     return bool(m) and nric_letter(m.group(1), m.group(2)) == m.group(3).upper()
 
 
+def tfn_valid(number: str) -> bool:
+    """Australian Tax File Number (8 or 9 digits): the weighted digit sum is a multiple of 11 (as in python-stdnum)."""
+    digits = digits_only(number)
+    weights = (1, 4, 3, 7, 5, 8, 6, 9, 10)
+    return len(digits) in (8, 9) and sum(int(d) * w for d, w in zip(digits, weights)) % 11 == 0
+
+
+def medicare_valid(number: str) -> bool:
+    """Australian Medicare card: 10 digits, or 11 with the person's reference number. The first is 2 to 6 and the ninth
+    is the weighted sum of the first eight, modulo 10."""
+    digits = digits_only(number)
+    if len(digits) not in (10, 11) or digits[0] not in "23456":
+        return False
+    return sum(int(d) * w for d, w in zip(digits, (1, 3, 7, 9, 1, 3, 7, 9))) % 10 == int(digits[8])
+
+
 def ssn_valid(area: str, group: str, serial: str) -> bool:
     """US SSN shape rules: area not 000, 666 or 9xx, group not 00, serial not 0000."""
     return area not in ("000", "666") and not area.startswith("9") and group != "00" and serial != "0000"

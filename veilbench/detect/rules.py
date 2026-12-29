@@ -42,6 +42,11 @@ DNI_RE = re.compile(r"(?<![A-Za-z0-9-])\d{8}-?[A-Za-z](?![A-Za-z0-9])")
 NRIC_RE = re.compile(r"(?<![A-Za-z0-9-])[STst]\d{7}[A-Za-z](?![A-Za-z0-9])")
 PHONE_RE = re.compile(r"(?<![\w+.-])\+?\(?\d[\d ().-]{6,17}\d(?![\w-])")
 ID_CONTEXT = re.compile(r"(?i)\b(?:id|dni|ssn|nric|tin|sss|philsys|passport)\b\W{0,3}(?:number|no\.?|#)?\s*(?:is|es|ay|:|=)?\s*$")
+# Australian numbers. Named ("TFN 123456782"), any 8 to 11 digits count, a mistyped one included. Unnamed, only the way they
+# are printed (TFN 3-3-3, Medicare 4-5-1) and only with a right check digit, so an order number is not taken for one.
+AU_NAMED_RE = re.compile(r"(?i)\b(?:tfn|tax file (?:number|no\.?)|medicare)(?:\s+(?:card|number|no\.?))*\s*(?:is\b|[:=#])?\s*(\d(?:[ -]?\d){7,10})(?!\w)")
+TFN_PRINTED_RE = re.compile(r"(?<![\d+(])(?<![\d+)][ -])\d{3} \d{3} \d{3}(?![ -]?\d)(?!\w)")
+MEDICARE_PRINTED_RE = re.compile(r"(?<![\d+(])(?<![\d+)][ -])\d{4} \d{5} \d(?: \d)?(?![ -]?\d)(?!\w)")
 SPACED_ID_RE = re.compile(r"(?<![\w.])(?:[STst] )?\d(?: \d){6,8}(?: [A-Za-z])?(?![\w])")
 WORD_DIGITS = "zero|oh|one|two|three|four|five|six|seven|eight|nine"
 PHONE_WORDS_RE = re.compile(rf"(?i)\b(?:(?:{WORD_DIGITS})[ ,-]+){{7,15}}(?:{WORD_DIGITS})\b")
@@ -60,15 +65,23 @@ ADDRESS_RES = [
 CUE_RES = [
     re.compile(rf"(?i:\b(?:my name is|me llamo|soy|ako si|ako po si|this is|it['’]s|name:|dear|hi|hello|hola|kumusta|account holder|signed by|greetings from|good day, i am)\s+)({NAME})"),
     re.compile(rf"(?i:\b(?:regards|thanks|thank you|best|gracias|salamat po|un saludo|maraming salamat),?\s*)\n?({NAME})(?=\s*(?:$|\n|<))"),
-    re.compile(rf"\b((?:Mr|Ms|Mrs|Dr|Sr|Sra|Dra|G|Bb)\.\s*{NAME_TOKEN}(?:\s+{NAME_TOKEN})?|(?:Ginoong|Binibining)\s+{NAME_TOKEN})"),
+    re.compile(rf"\b((?:Mr|Ms|Mrs|Dr|Sr|Sra|Dra|G|Bb)\.\s*(?:{PARTICLE}\s+)?{NAME_TOKEN}(?:\s+{NAME_TOKEN})?|(?:Ginoong|Binibining)\s+{NAME_TOKEN})"),
     re.compile(rf"(?i:\b(?:name|from|user|customer|cc|to)\s*[:=]\s*\"?)({NAME}(?:,\s*{NAME_TOKEN}(?:\s+{NAME_TOKEN})?)?)"),
 ]
 STOP_NAMES = {"team", "support", "there", "all", "again", "customer", "sir", "madam", "everyone", "help", "your", "the", "a", "an", "po", "ako", "na", "sa", "ang"}
 
-# Greetings, thanks and short replies. "Customer: Hi, ..." reads like a name field, so these are cut off the
-# front of a found name. Only words nobody is called: "Will", "May" or "Grace" stay.
-NOT_NAMES = ("hi", "hello", "hey", "yes", "yeah", "yep", "no", "nope", "ok", "okay", "thanks", "thank", "sorry", "please", "sure", "great", "dear")
+# Greetings, thanks, short replies and the words a sentence starts with. "Customer: Hi, ..." and "Customer: My card ..."
+# read like a name field, so these are cut off the front of a found name. Only words nobody is called: "Will", "May",
+# "Grace", "So" or "An" stay.
+NOT_NAMES = (
+    "hi", "hello", "hey", "yes", "yeah", "yep", "no", "nope", "ok", "okay", "thanks", "thank", "sorry", "please", "sure", "great", "dear",
+    "my", "this", "that", "these", "those", "our", "your", "their", "we", "they", "you", "it", "its", "what", "when", "where", "why", "how", "who",
+    "which", "there", "here", "could", "would", "should", "if", "but", "and", "also", "just", "any", "is", "are", "was", "have", "has", "did", "does",
+)
 LEADING_NOT_NAMES = re.compile(rf"(?i)^(?:(?:{'|'.join(NOT_NAMES)})(?![\w'’-])[\s,.]*)+")
+GOOD_DAY_RE = re.compile(r"(?i)\s+(?:day|morning|afternoon|evening)\b")  # "Good" is also a family name, so only this is skipped
+SPEAKER_RE = re.compile(r"(?i)\b(?:customer|user)\s*[:=]\s*\Z")
+SENTENCE_RE = re.compile(r" +[a-z]")
 
 
 def _entropy(s: str) -> float:
@@ -135,6 +148,13 @@ class RuleDetector:
             digits = ids.digits_only(run)
             if 13 <= len(digits) <= 19 and ids.luhn_valid(digits) and not _overlaps_any(m.start(), m.end(), out):
                 add(m.start(), m.end(), "CREDIT_CARD")
+        for m in AU_NAMED_RE.finditer(text):
+            if not _overlaps_any(m.start(1), m.end(1), out):
+                add(m.start(1), m.end(1), "NATIONAL_ID")
+        for rx, valid in ((TFN_PRINTED_RE, ids.tfn_valid), (MEDICARE_PRINTED_RE, ids.medicare_valid)):
+            for m in rx.finditer(text):
+                if valid(m.group(0)) and not _overlaps_any(m.start(), m.end(), out):
+                    add(m.start(), m.end(), "NATIONAL_ID")
         for m in SPACED_ID_RE.finditer(text):
             # an identifier written one character at a time after "ID" or "DNI": a spaced letter at either end marks a check letter
             compact = m.group(0).replace(" ", "")
@@ -224,10 +244,13 @@ class RuleDetector:
                 if not value:
                     continue
                 first = value.split()[0].lower().strip(".")
-                if first in STOP_NAMES:
+                if first in STOP_NAMES or (value == "Good" and GOOD_DAY_RE.match(text, b)):
                     continue
                 value = value.rstrip(". ,")
                 b = a + len(value)
+                # "Customer: Note that ..." is a chat line, not a name field: one word followed by a lower case word
+                if " " not in value and SPEAKER_RE.search(text, max(0, a - 24), a) and SENTENCE_RE.match(text, b):
+                    continue
                 if len(value) >= 2 and not _overlaps_any(a, b, existing + found):
                     found.append(Span(a, b, "PERSON", "rules"))
         # a name written into an e-mail address is also a name when it appears elsewhere in the text

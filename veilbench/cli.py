@@ -130,7 +130,8 @@ def cmd_scrub(args) -> int:
     text = Path(args.file).read_text(encoding="utf-8") if args.file != "-" else sys.stdin.read()
     vault_path = Path(args.vault)
     vault = Vault.load(_vault_key(), vault_path.read_text(encoding="utf-8")) if vault_path.exists() else Vault(_vault_key())
-    b = Boundary(_detector(args.models), vault)
+    names = Path(args.names).read_text(encoding="utf-8").splitlines() if args.names else []
+    b = Boundary(_detector(args.models), vault, {"PERSON": [n.strip() for n in names if n.strip()]})
     if args.stream:
         sc = StreamScrubber(b)
         out = "".join(sc.feed(text[i:i + args.stream]) for i in range(0, len(text), args.stream)) + sc.flush()
@@ -199,6 +200,11 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--vault", default="vault.json")
     p.add_argument("--stream", type=int, default=0, help="feed the text in pieces of this many characters")
     p.add_argument("--models", action="store_true")
+    p.add_argument("--names", help="a file of names to always replace, one a line, such as your own staff list")
+    p = sub.add_parser("chat", help="one alias per person across a conversation, measured on generated support chats")
+    p.add_argument("--n", type=int, default=500)
+    p.add_argument("--seed", type=int, default=21)
+    p.add_argument("--out", type=Path, default=out_default)
     p = sub.add_parser("restore", help="put the originals back from the vault")
     p.add_argument("file")
     p.add_argument("--vault", default="vault.json")
@@ -222,6 +228,11 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_boundary(a)
     if a.cmd == "scrub":
         return cmd_scrub(a)
+    if a.cmd == "chat":
+        from veilbench.evaluation.chat_run import run
+
+        _write(a.out, "chat.json", run(a.n, a.seed, _detector()))
+        return 0
     if a.cmd == "restore":
         return cmd_restore(a)
     if a.cmd == "corpus":

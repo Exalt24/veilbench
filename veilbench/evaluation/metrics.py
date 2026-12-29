@@ -112,7 +112,9 @@ def verbatim_leak(rec: Record, output: str) -> list[Span]:
     """Ground truth identifiers whose text, clean form or digits can still be read in `output`."""
     hits = []
     low = output.lower()
-    out_digits = ids.digits_only(output)
+    # one number at a time: digits, with the separators a number is written with. Joining every digit in the output would
+    # read an order id on one line and the last four of a masked phone on the next as one phone number.
+    runs = [ids.digits_only(m) for m in re.findall(r"\d(?:[\d \t().\-/]*\d)?", output)]
 
     def present(needle: str) -> bool:
         # whole word match, so the name "Li" is not found inside "Lisa"
@@ -125,7 +127,7 @@ def verbatim_leak(rec: Record, output: str) -> list[Span]:
             found = True
         if not found and s.label in ("PHONE", "CREDIT_CARD", "NATIONAL_ID", "IBAN"):
             d = ids.digits_only(s.canon or surface)
-            found = len(d) >= 7 and d in out_digits
+            found = len(d) >= 7 and any(d in run for run in runs)
         if found:
             hits.append(s)
     return hits
