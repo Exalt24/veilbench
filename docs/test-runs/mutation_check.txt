@@ -1,5 +1,3 @@
-working in a copy: C:\Users\Dax\AppData\Local\Temp\veilbench-mutation-m_e9xbsk\copy
-
 baseline (unmutated tests must pass):
   pass  tests/test_rules_and_merge.py
   pass  tests/test_not_names.py
