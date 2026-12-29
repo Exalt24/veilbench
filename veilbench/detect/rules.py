@@ -65,6 +65,11 @@ CUE_RES = [
 ]
 STOP_NAMES = {"team", "support", "there", "all", "again", "customer", "sir", "madam", "everyone", "help", "your", "the", "a", "an", "po", "ako", "na", "sa", "ang"}
 
+# Greetings, thanks and short replies. "Customer: Hi, ..." reads like a name field, so these are cut off the
+# front of a found name. Only words nobody is called: "Will", "May" or "Grace" stay.
+NOT_NAMES = ("hi", "hello", "hey", "yes", "yeah", "yep", "no", "nope", "ok", "okay", "thanks", "thank", "sorry", "please", "sure", "great", "dear")
+LEADING_NOT_NAMES = re.compile(rf"(?i)^(?:(?:{'|'.join(NOT_NAMES)})(?![\w'’-])[\s,.]*)+")
+
 
 def _entropy(s: str) -> float:
     c = Counter(s)
@@ -213,6 +218,11 @@ class RuleDetector:
             for m in rx.finditer(text):
                 a, b = m.start(1), m.end(1)
                 value = text[a:b]
+                lead = LEADING_NOT_NAMES.match(value)
+                if lead:
+                    a, value = a + lead.end(), value[lead.end():]
+                if not value:
+                    continue
                 first = value.split()[0].lower().strip(".")
                 if first in STOP_NAMES:
                     continue

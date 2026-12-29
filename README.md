@@ -8,7 +8,7 @@ Finds personal data and secrets in raw data, removes them five ways, and measure
 
 *A real run of `veilbench demo`: one generated ticket, what the detector found, and the text after each technique. The frames are the command's own output ([`scripts/make_demo_gif.py`](scripts/make_demo_gif.py)).*
 
-**Proof:** on 800 generated records with 4,512 labelled identifiers, rules plus a statistical model leave an identifier readable in 5% of redacted records (39 of 800), against 59% for rules alone. On three layouts that model never trained on the same configuration leaves one in 37% of 300 records, and spaCy added to it brings that to 18%. 259 tests pass, and a mutation check that breaks the code one guard at a time is caught by a real test failure 83 times out of 83 ([`test-runs/mutation_check.txt`](docs/test-runs/mutation_check.txt)). CI: [green on `main`](https://github.com/Exalt24/veilbench/actions/workflows/ci.yml).
+**Proof:** on 800 generated records with 4,512 labelled identifiers, rules plus a statistical model leave an identifier readable in 5% of redacted records (39 of 800), against 59% for rules alone. On three layouts that model never trained on the same configuration leaves one in 37% of 300 records, and spaCy added to it brings that to 18%. 273 tests pass, and a mutation check that breaks the code one guard at a time is caught by a real test failure 85 times out of 85 ([`test-runs/mutation_check.txt`](docs/test-runs/mutation_check.txt)). CI: [green on `main`](https://github.com/Exalt24/veilbench/actions/workflows/ci.yml).
 
 ## What it is
 
@@ -112,8 +112,8 @@ A benchmark that is stopped (`--max-seconds`) resumes from the `.work/` folder.
 ## Tests
 
 ```
-python -m pytest                           # 259 tests, about 25 seconds
-python scripts/mutation_check.py           # breaks 83 guards one at a time, in a temporary copy
+python -m pytest                           # 273 tests, about 25 seconds
+python scripts/mutation_check.py           # breaks 85 guards one at a time, in a temporary copy
 ```
 
 The suite mixes unit tests with Hypothesis property tests: with perfect detection no technique leaves an identifier of its own record readable, FF1 matches the NIST vectors, and any chunking of a stream gives what a single pass gives. The minors and payment profile has Luhn edge cases, the under 13 and 13 to 17 line, planted leaks the gate must fail on and tests that break a rule on purpose. [`scripts/mutation_check.py`](scripts/mutation_check.py) removes one guard at a time (the Luhn check, the card brand prefix, the under 13 line, the gate's two layers, the key in the pseudonym hash) and requires a failing test for each; output: [`docs/test-runs/mutation_check.txt`](docs/test-runs/mutation_check.txt). What each file covers: [`docs/tests.md`](docs/tests.md).

@@ -34,6 +34,8 @@ MUTATIONS = [
     ("detect", "a bare digit run (an epoch timestamp) is a phone number", V + "detect/rules.py", "if re.fullmatch(r\"\\d+\", v) and not v.startswith((\"+\", \"0\")):\n                continue", "if False:\n                continue", ["tests/test_rules_and_merge.py"]),
     ("detect", "the e-mail words form stops at the first reserved top level name", V + "detect/rules.py", "(?: dot (?:{TLDS}))*\\b", "\\b", ["tests/test_rules_and_merge.py"]),
     ("detect", "a stop word after a cue is taken as a name", V + "detect/rules.py", "if first in STOP_NAMES:", "if False:", ["tests/test_rules_and_merge.py"]),
+    ("detect", "a greeting after a field word is taken as a name", V + "detect/rules.py", "if lead:\n                    a, value", "if False:\n                    a, value", ["tests/test_not_names.py"]),
+    ("detect", "a name that only starts like a greeting loses its first letters", V + "detect/rules.py", "(?![\\w'’-])", "", ["tests/test_not_names.py"]),
     ("detect", "the merge keeps a sloppy copy of a finding", V + "detect/base.py", "elif new_len >= keep_fraction * (s.end - s.start):", "elif new_len >= 0:", ["tests/test_rules_and_merge.py"]),
     ("detect", "the merge lets a heuristic outrank a validated rule", V + "detect/base.py", "PRIORITY = [\"rules\", \"gliner\", \"stat\", \"spacy\", \"llm\"]", "PRIORITY = [\"llm\", \"spacy\", \"stat\", \"gliner\", \"rules\"]", ["tests/test_rules_and_merge.py"]),
     ("ids", "the Luhn check doubles the wrong digits", V + "ids.py", "        if i % 2 == 1:\n            n *= 2", "        if i % 2 == 0:\n            n *= 2", ["tests/test_ids_and_fpe.py", "tests/test_rules_and_merge.py"]),
